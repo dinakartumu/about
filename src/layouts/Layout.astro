@@ -30,7 +30,8 @@ const twitterCard = image && imageWidth !== imageHeight ? 'summary_large_image' 
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
     <!-- Open Graph / Twitter link previews -->
     <meta property="og:type" content="website" />
@@ -50,11 +51,15 @@ const twitterCard = image && imageWidth !== imageHeight ? 'summary_large_image' 
       </Fragment>
     )}
     <script is:inline>
-      // Set theme before first paint: saved choice, else system preference.
+      // The site follows the system theme; there is no switcher. Set it before
+      // first paint and keep it in step if the system flips while the page is open.
       (() => {
-        const saved = localStorage.getItem('theme');
-        document.documentElement.dataset.theme =
-          saved ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        const light = matchMedia('(prefers-color-scheme: light)');
+        const apply = () => (document.documentElement.dataset.theme = light.matches ? 'light' : 'dark');
+        apply();
+        light.addEventListener('change', apply);
+        // An earlier version let visitors pick a theme; drop that saved choice.
+        try { localStorage.removeItem('theme'); } catch {}
       })();
     </script>
     <title>{title}</title>

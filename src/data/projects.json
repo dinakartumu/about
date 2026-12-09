@@ -104,6 +104,13 @@
     ]
   },
   {
+    "title": "Liscio",
+    "blurb": "Client portal for accounting firms — secure messages, e-signatures, document management and tax organizers. I was a founding engineer.",
+    "href": "https://www.liscio.me/",
+    "year": "2017–2023",
+    "logo": "/projects/logos/liscio.png"
+  },
+  {
     "title": "Cobalt Theme",
     "blurb": "Chrome extension that brought dark mode to YouTube and GitHub before they had one.",
     "year": "2016",
