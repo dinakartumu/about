@@ -37,6 +37,7 @@ export interface MonthRange {
 export interface ShapedImage {
   url: string;
   dominantColor: string;
+  accentColor: string | null; // second colour extracted from the artwork
 }
 
 export interface TopItem {
@@ -58,12 +59,18 @@ export interface RecentWatch {
   monthIndex: number; // 0..11 (UTC), for the month filter
   tmdbUrl: string | null;
   rewatch: boolean;
+  shortDate: string; // "Dec 31", for the ticket stub
+  director: string | null;
+  runtimeMin: number | null;
+  genres: string[];
+  tagline: string | null;
 }
 
 // Raw API shapes — only the fields we read.
 interface ApiImage {
   cdn_url: string;
   dominant_color: string | null; // null until color extraction has run
+  accent_color?: string | null;
 }
 
 interface ApiTopItem {
@@ -86,6 +93,10 @@ interface ApiWatchEntry {
     year: number | null;
     image: ApiImage | null;
     tmdb_id: number | null;
+    director?: string | null;
+    duration_min?: number | null;
+    genres?: string[] | null;
+    tagline?: string | null;
   };
   watched_at: string;
   user_rating: number | null;
@@ -217,7 +228,11 @@ const FALLBACK_DOMINANT_COLOR = '#1a1a1a';
 
 function shapeImage(image: ApiImage | null): ShapedImage | null {
   return image
-    ? { url: image.cdn_url, dominantColor: image.dominant_color ?? FALLBACK_DOMINANT_COLOR }
+    ? {
+        url: image.cdn_url,
+        dominantColor: image.dominant_color ?? FALLBACK_DOMINANT_COLOR,
+        accentColor: image.accent_color ?? null,
+      }
     : null;
 }
 
@@ -236,19 +251,27 @@ export function shapeTopList(json: ApiTopListResponse): TopItem[] {
 
 /** Narrow a /v1/watching/recent response to the fields the page renders. */
 export function shapeRecentWatches(json: ApiRecentWatchesResponse): RecentWatch[] {
-  return json.data.map((entry) => ({
-    title: entry.movie.title,
-    year: entry.movie.year,
-    image: shapeImage(entry.movie.image),
-    stars: starsFor(entry.user_rating),
-    rating: entry.user_rating != null ? entry.user_rating / 2 : null,
-    watchedDate: fmtWatchDate(entry.watched_at),
-    monthIndex: new Date(entry.watched_at).getUTCMonth(),
-    tmdbUrl: entry.movie.tmdb_id
-      ? `https://www.themoviedb.org/movie/${entry.movie.tmdb_id}`
-      : null,
-    rewatch: entry.rewatch,
-  }));
+  return json.data.map((entry) => {
+    const when = new Date(entry.watched_at);
+    return {
+      title: entry.movie.title,
+      year: entry.movie.year,
+      image: shapeImage(entry.movie.image),
+      stars: starsFor(entry.user_rating),
+      rating: entry.user_rating != null ? entry.user_rating / 2 : null,
+      watchedDate: fmtWatchDate(entry.watched_at),
+      monthIndex: when.getUTCMonth(),
+      tmdbUrl: entry.movie.tmdb_id
+        ? `https://www.themoviedb.org/movie/${entry.movie.tmdb_id}`
+        : null,
+      rewatch: entry.rewatch,
+      shortDate: `${MONTH_ABBREV[when.getUTCMonth()]} ${when.getUTCDate()}`,
+      director: entry.movie.director || null,
+      runtimeMin: entry.movie.duration_min || null,
+      genres: entry.movie.genres ?? [],
+      tagline: entry.movie.tagline || null,
+    };
+  });
 }
 
 export interface WatchedShow {
@@ -537,6 +560,8 @@ interface ApiRunningYearRollup {
 }
 
 interface ApiActivity {
+  id?: number;
+  strava_id?: number;
   name: string;
   sport_type: string; // Strava sport, e.g. "Run", "TrailRun", "Ride", "Walk"
   date: string;
@@ -645,6 +670,9 @@ export interface RunActivity {
   place: string | null; // "City, State" — whichever parts exist
   routePath: string | null; // 64x40 SVG path of the GPS route, null without one
   stravaUrl: string | null;
+  id: string; // Strava activity id — the key into the committed movement maps
+  sportType: string; // raw Strava sport, e.g. "TrailRun" — the filter key
+  shortDate: string; // "Dec 23", for a tile where the year is already known
 }
 
 /** Strava sport types where a min/mi pace is the natural figure. */
@@ -660,20 +688,26 @@ export function shapeActivities(json: ApiActivitiesResponse): RunActivity[] {
   if (!Array.isArray(json.data)) {
     throw new Error('running activities response has no data array');
   }
-  return json.data.map((a) => ({
-    name: a.name,
-    date: fmtDate(a.date),
-    monthIndex: new Date(a.date).getUTCMonth(),
-    distanceMi: a.distance_mi,
-    durationS: a.duration_s,
-    pace: a.pace,
-    calories: a.calories,
-    sport: sportLabel(a.sport_type),
-    isRun: RUN_SPORTS.has(a.sport_type),
-    place: [a.city, a.state].filter(Boolean).join(', ') || null,
-    routePath: a.polyline ? polylineToSvgPath(decodePolyline(a.polyline)) : null,
-    stravaUrl: a.strava_url,
-  }));
+  return json.data.map((a) => {
+    const when = new Date(a.date);
+    return {
+      name: a.name,
+      date: fmtDate(a.date),
+      monthIndex: when.getUTCMonth(),
+      distanceMi: a.distance_mi,
+      durationS: a.duration_s,
+      pace: a.pace,
+      calories: a.calories,
+      sport: sportLabel(a.sport_type),
+      isRun: RUN_SPORTS.has(a.sport_type),
+      place: [a.city, a.state].filter(Boolean).join(', ') || null,
+      routePath: a.polyline ? polylineToSvgPath(decodePolyline(a.polyline)) : null,
+      stravaUrl: a.strava_url,
+      id: String(a.strava_id ?? a.id ?? ''),
+      sportType: a.sport_type,
+      shortDate: `${MONTH_ABBREV[when.getUTCMonth()]} ${when.getUTCDate()}`,
+    };
+  });
 }
 
 // Below this a distance is display noise — gym sessions sometimes log a few

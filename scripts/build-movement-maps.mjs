@@ -1,0 +1,194 @@
+#!/usr/bin/env node
+/**
+ * Generate the movement page's map data, one pair of files per year.
+ *
+ * For each year: take every GPS activity, cut away the ground near the places
+ * routes habitually start from, group what is left into cities, and write
+ *
+ *   src/data/movement-maps/<year>.json   cities and gallery silhouettes, read
+ *                                        by the page at build time
+ *   public/movement/<year>.json          the trimmed routes, fetched by the
+ *                                        browser's map when it comes into view
+ *
+ *     npm run build-movement-maps -- [--dry-run] [year ...]
+ *
+ * This runs by hand, like build-walk-maps, and its output is committed. It
+ * needs no Mapbox token and uploads nothing: the basemap is drawn in the
+ * browser from OpenFreeMap tiles.
+ *
+ * Privacy. The committed output is the only route geometry the movement page
+ * draws, and it is already trimmed: both the map lines and the gallery
+ * silhouettes come from here, so one cannot be used to fill in the other. The
+ * hidden zones are computed in memory from every year of history and shifted
+ * by MOVEMENT_PRIVACY_SALT; neither the zones nor the salt is ever written to
+ * the repository. Keep the salt: a different one moves every zone, and the old
+ * and new outputs together would narrow down what they hide.
+ *
+ * Closed years come from rewind-cache/; the current year is fetched live.
+ * Re-run after new activities — a route this script has not seen is counted
+ * on the page without a drawing.
+ */
+import { parseArgs } from 'node:util';
+import { randomBytes } from 'node:crypto';
+import { readdir, readFile, writeFile, mkdir, appendFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import 'dotenv/config';
+import { decodePolyline } from '../src/lib/walk-map.ts';
+import {
+  cityBox,
+  clusterByDistance,
+  findAnchors,
+  geoRoute,
+  placeName,
+  tilePath,
+  trimRoute,
+  zoneFor,
+} from '../src/lib/movement-maps.ts';
+
+const OUT_DIR = 'src/data/movement-maps';
+const CACHE_DIR = 'rewind-cache';
+const REWIND_BASE = 'https://rewind.dinakartumu.com';
+const GEO_DIR = 'public/movement';
+
+/**
+ * The page lists every city of the year beside one map, so the bar is low:
+ * any city with a mile left to draw after trimming is listed.
+ */
+const MIN_ROUTES = 1;
+const MIN_MILES = 1;
+const MAX_MAPS = 12;
+
+const { values: opts, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    'dry-run': { type: 'boolean', default: false },
+  },
+});
+
+// --- the salt ----------------------------------------------------------------
+let salt = process.env.MOVEMENT_PRIVACY_SALT;
+if (!salt) {
+  if (opts['dry-run']) {
+    salt = 'dry-run';
+    console.log('No MOVEMENT_PRIVACY_SALT yet — a real run will create one in .env.');
+  } else {
+    salt = randomBytes(24).toString('hex');
+    await appendFile('.env', `\n# Shifts the hidden zones on the movement maps. Keep it; never commit it.\nMOVEMENT_PRIVACY_SALT=${salt}\n`);
+    console.log('Created MOVEMENT_PRIVACY_SALT in .env.');
+  }
+}
+
+// --- every activity: closed years from the cache, this year live -----------------
+const activities = new Map();
+if (existsSync(CACHE_DIR)) {
+  for (const file of (await readdir(CACHE_DIR)).filter((f) => f.endsWith('.json'))) {
+    const shard = JSON.parse(await readFile(path.join(CACHE_DIR, file), 'utf8'));
+    for (const [key, body] of Object.entries(shard)) {
+      if (!key.startsWith('/v1/running/activities')) continue;
+      for (const a of body?.data ?? []) activities.set(String(a.strava_id ?? a.id), a);
+    }
+  }
+}
+const currentYear = new Date().getUTCFullYear();
+const apiKey = process.env.REWIND_API_KEY;
+if (apiKey) {
+  const q = `from=${encodeURIComponent(`${currentYear}-01-01T00:00:00.000Z`)}&to=${encodeURIComponent(`${currentYear}-12-31T23:59:59.999Z`)}`;
+  for (let page = 1; page <= 30; page++) {
+    const res = await fetch(`${REWIND_BASE}/v1/running/activities?${q}&limit=100&page=${page}`, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    if (!res.ok) {
+      console.error(`Rewind API ${res.status} fetching ${currentYear} activities`);
+      process.exit(1);
+    }
+    const batch = (await res.json()).data ?? [];
+    for (const a of batch) activities.set(String(a.strava_id ?? a.id), a);
+    if (batch.length < 100) break;
+  }
+} else {
+  console.log(`No REWIND_API_KEY — ${currentYear} is limited to what the cache holds.`);
+}
+
+const routed = [...activities.entries()]
+  .filter(([, a]) => typeof a.polyline === 'string' && a.polyline.length > 0)
+  .map(([id, a]) => ({ id, activity: a, points: decodePolyline(a.polyline) }))
+  .filter((r) => r.points.length > 1)
+  .sort((a, b) => a.activity.date.localeCompare(b.activity.date));
+console.log(`${activities.size} activities, ${routed.length} with a route`);
+
+// --- hidden zones, from all of history -----------------------------------------
+const endpoints = routed.flatMap((r) => [r.points[0], r.points[r.points.length - 1]]);
+// Ten endpoints is five out-and-back trips from one spot: a habit, not a visit.
+const zones = findAnchors(endpoints, 0.3, 10).map((anchor) => zoneFor(anchor, salt));
+console.log(`${zones.length} habitual start/end places hidden`);
+
+for (const r of routed) r.segments = trimRoute(r.points, zones);
+
+// --- per year --------------------------------------------------------------------
+const slugify = (s) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const allYears = [...new Set(routed.map((r) => Number(r.activity.date.slice(0, 4))))].sort();
+const wanted = positionals.length ? new Set(positionals.map(Number)) : null;
+
+for (const year of allYears) {
+  if (wanted && !wanted.has(year)) continue;
+  const ofYear = routed.filter((r) => Number(r.activity.date.slice(0, 4)) === year);
+
+  // Gallery silhouettes: null marks a route with nothing left outside a zone.
+  const tiles = {};
+  for (const r of ofYear) tiles[r.id] = tilePath(r.segments);
+
+  const visible = ofYear.filter((r) => r.segments.length > 0);
+  const clusters = clusterByDistance(visible.map((r) => ({ at: r.segments[0][0], route: r })))
+    .map((members) => {
+      const routes = members.map((m) => m.route);
+      return {
+        routes,
+        miles: routes.reduce((sum, r) => sum + (r.activity.distance_mi || 0), 0),
+        title: placeName(routes.map((r) => ({ city: r.activity.city ?? null, state: r.activity.state ?? null }))),
+      };
+    })
+    .filter((c) => c.routes.length >= MIN_ROUTES && c.miles >= MIN_MILES)
+    .sort((a, b) => b.routes.length - a.routes.length || b.miles - a.miles)
+    .slice(0, MAX_MAPS);
+
+  const cities = [];
+  const cityOf = new Map();
+  const usedSlugs = new Set();
+  for (const cluster of clusters) {
+    // The view a city opens on, and returns to on Reset: all of its routes.
+    const extent = cityBox(cluster.routes.map((r) => r.segments), 1);
+    if (!extent) continue;
+    let slug = slugify(cluster.title) || 'elsewhere';
+    for (let n = 2; usedSlugs.has(slug); n++) slug = `${slugify(cluster.title)}-${n}`;
+    usedSlugs.add(slug);
+    for (const r of cluster.routes) cityOf.set(r.id, slug);
+    cities.push({
+      slug,
+      title: cluster.title,
+      extent: extent.map((v) => Math.round(v * 1e4) / 1e4),
+      activities: cluster.routes.length,
+      miles: Math.round(cluster.miles),
+    });
+    console.log(`${year} ${cluster.title}: ${cluster.routes.length} routes, ${Math.round(cluster.miles)} mi`);
+  }
+
+  // Every visible route goes on the map, listed city or not.
+  const geo = visible
+    .map((r) => ({ id: r.id, city: cityOf.get(r.id) ?? null, ...geoRoute(r.segments) }))
+    .filter((r) => r.c);
+
+  const hiddenCount = Object.values(tiles).filter((t) => t === null).length;
+  const geoJson = JSON.stringify({ year, routes: geo }) + '\n';
+  console.log(
+    `${year}: ${ofYear.length} routes, ${hiddenCount} wholly hidden, ${cities.length} cities, ` +
+      `${(geoJson.length / 1024).toFixed(0)} KB of map data`
+  );
+
+  if (!opts['dry-run']) {
+    await mkdir(OUT_DIR, { recursive: true });
+    await mkdir(GEO_DIR, { recursive: true });
+    await writeFile(path.join(OUT_DIR, `${year}.json`), JSON.stringify({ year, cities, tiles }) + '\n');
+    await writeFile(path.join(GEO_DIR, `${year}.json`), geoJson);
+  }
+}

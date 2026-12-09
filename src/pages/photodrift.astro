@@ -4,30 +4,69 @@ import Layout from '../layouts/Layout.astro';
 const repo = 'https://github.com/dinakartumu/PhotoDrift';
 const releases = `${repo}/releases/latest`;
 
+// Icons are Phosphor regular (MIT): one path on a 256 grid, filled in currentColor.
 const features = [
   {
     title: 'Two libraries, one pool',
+    // images
+    icon: 'M216,40H72A16,16,0,0,0,56,56V72H40A16,16,0,0,0,24,88V200a16,16,0,0,0,16,16H184a16,16,0,0,0,16-16V184h16a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM72,56H216v62.75l-10.07-10.06a16,16,0,0,0-22.63,0l-20,20-44-44a16,16,0,0,0-22.62,0L72,109.37ZM184,200H40V88H56v80a16,16,0,0,0,16,16H184Zm32-32H72V132l36-36,49.66,49.66a8,8,0,0,0,11.31,0L194.63,120,216,141.38V168ZM160,84a12,12,0,1,1,12,12A12,12,0,0,1,160,84Z',
     body: 'Pick albums from Apple Photos and Adobe Lightroom and PhotoDrift shuffles across both as a single collection.',
   },
   {
     title: 'Set it and forget it',
+    // timer
+    icon: 'M128,40a96,96,0,1,0,96,96A96.11,96.11,0,0,0,128,40Zm0,176a80,80,0,1,1,80-80A80.09,80.09,0,0,1,128,216ZM173.66,90.34a8,8,0,0,1,0,11.32l-40,40a8,8,0,0,1-11.32-11.32l40-40A8,8,0,0,1,173.66,90.34ZM96,16a8,8,0,0,1,8-8h48a8,8,0,0,1,0,16H104A8,8,0,0,1,96,16Z',
     body: 'Choose an interval from fifteen minutes to four hours. Your desktop keeps changing while you work.',
   },
   {
     title: 'Fits any screen',
+    // frame-corners
+    icon: 'M200,80v32a8,8,0,0,1-16,0V88H160a8,8,0,0,1,0-16h32A8,8,0,0,1,200,80ZM96,168H72V144a8,8,0,0,0-16,0v32a8,8,0,0,0,8,8H96a8,8,0,0,0,0-16ZM232,56V200a16,16,0,0,1-16,16H40a16,16,0,0,1-16-16V56A16,16,0,0,1,40,40H216A16,16,0,0,1,232,56ZM216,200V56H40V200H216Z',
     body: 'Fill, Fit, Stretch, Center, or Tile. Fit composites a gradient from the photo itself so portraits never sit on grey bars.',
   },
   {
     title: 'Every desktop',
+    // monitor
+    icon: 'M208,40H48A24,24,0,0,0,24,64V176a24,24,0,0,0,24,24H208a24,24,0,0,0,24-24V64A24,24,0,0,0,208,40Zm8,136a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V64a8,8,0,0,1,8-8H208a8,8,0,0,1,8,8Zm-48,48a8,8,0,0,1-8,8H96a8,8,0,0,1,0-16h64A8,8,0,0,1,168,224Z',
     body: 'Wallpapers apply across Spaces, and reapply when you switch between them.',
   },
   {
     title: 'Works offline',
+    // wifi-slash
+    icon: 'M213.92,210.62a8,8,0,1,1-11.84,10.76l-52-57.15a60,60,0,0,0-57.41,7.24,8,8,0,1,1-9.42-12.93A75.43,75.43,0,0,1,128,144c1.28,0,2.55,0,3.82.1L104.9,114.49A108,108,0,0,0,61,135.31,8,8,0,0,1,49.73,134,8,8,0,0,1,51,122.77a124.27,124.27,0,0,1,41.71-21.66L69.37,75.4a155.43,155.43,0,0,0-40.29,24A8,8,0,0,1,18.92,87,171.87,171.87,0,0,1,58,62.86L42.08,45.38A8,8,0,1,1,53.92,34.62ZM128,192a12,12,0,1,0,12,12A12,12,0,0,0,128,192ZM237.08,87A172.3,172.3,0,0,0,106,49.4a8,8,0,1,0,2,15.87A158.33,158.33,0,0,1,128,64a156.25,156.25,0,0,1,98.92,35.37A8,8,0,0,0,237.08,87ZM195,135.31a8,8,0,0,0,11.24-1.3,8,8,0,0,0-1.3-11.24,124.25,124.25,0,0,0-51.73-24.2A8,8,0,1,0,150,114.24,108.12,108.12,0,0,1,195,135.31Z',
     body: 'Images are cached and prefetched ahead of time. Lose the network and it falls back to your local Photos library.',
   },
   {
     title: 'Stays out of the way',
+    // eye-slash
+    icon: 'M53.92,34.62A8,8,0,1,0,42.08,45.38L61.32,66.55C25,88.84,9.38,123.2,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208a127.11,127.11,0,0,0,52.07-10.83l22,24.21a8,8,0,1,0,11.84-10.76Zm47.33,75.84,41.67,45.85a32,32,0,0,1-41.67-45.85ZM128,192c-30.78,0-57.67-11.19-79.93-33.25A133.16,133.16,0,0,1,25,128c4.69-8.79,19.66-33.39,47.35-49.38l18,19.75a48,48,0,0,0,63.66,70l14.73,16.2A112,112,0,0,1,128,192Zm6-95.43a8,8,0,0,1,3-15.72,48.16,48.16,0,0,1,38.77,42.64,8,8,0,0,1-7.22,8.71,6.39,6.39,0,0,1-.75,0,8,8,0,0,1-8-7.26A32.09,32.09,0,0,0,134,96.57Zm113.28,34.69c-.42.94-10.55,23.37-33.36,43.8a8,8,0,1,1-10.67-11.92A132.77,132.77,0,0,0,231.05,128a133.15,133.15,0,0,0-23.12-30.77C185.67,75.19,158.78,64,128,64a118.37,118.37,0,0,0-19.36,1.57A8,8,0,1,1,106,49.79,134,134,0,0,1,128,48c34.88,0,66.57,13.26,91.66,38.35,18.83,18.83,27.3,37.62,27.65,38.41A8,8,0,0,1,247.31,131.26Z',
     body: 'A menu bar app with no dock icon and no window. Around 40 MB of memory while idle.',
+  },
+];
+const privacy = [
+  {
+    title: "Talks to two places only",
+    // plugs-connected
+    icon: 'M237.66,18.34a8,8,0,0,0-11.32,0l-52.4,52.41-5.37-5.38a32.05,32.05,0,0,0-45.26,0L100,88.69l-6.34-6.35A8,8,0,0,0,82.34,93.66L88.69,100,65.37,123.31a32,32,0,0,0,0,45.26l5.38,5.37-52.41,52.4a8,8,0,0,0,11.32,11.32l52.4-52.41,5.37,5.38a32,32,0,0,0,45.26,0L156,167.31l6.34,6.35a8,8,0,0,0,11.32-11.32L167.31,156l23.32-23.31a32,32,0,0,0,0-45.26l-5.38-5.37,52.41-52.4A8,8,0,0,0,237.66,18.34Zm-116.29,161a16,16,0,0,1-22.62,0L76.69,157.25a16,16,0,0,1,0-22.62L100,111.31,144.69,156Zm57.94-57.94L156,144.69,111.31,100l23.32-23.31a16,16,0,0,1,22.62,0l22.06,22A16,16,0,0,1,179.31,121.37ZM88.57,35A8,8,0,0,1,103.43,29l8,20A8,8,0,0,1,96.57,55ZM24.57,93A8,8,0,0,1,35,88.57l20,8A8,8,0,0,1,49,111.43l-20-8A8,8,0,0,1,24.57,93ZM231.43,163a8,8,0,0,1-10.4,4.46l-20-8A8,8,0,1,1,207,144.57l20,8A8,8,0,0,1,231.43,163Zm-64,58.06A8,8,0,0,1,152.57,227l-8-20A8,8,0,0,1,159.43,201Z',
+    body: "Your local Photos library and, if you connect it, Adobe's Lightroom API. Nothing else.",
+  },
+  {
+    title: "No server, no account",
+    // cloud-slash
+    icon: 'M53.92,34.62A8,8,0,1,0,42.08,45.38L81.32,88.55l-.06.12A65,65,0,0,0,72,88a64,64,0,0,0,0,128h88a87.34,87.34,0,0,0,31.8-5.93l10.28,11.31a8,8,0,1,0,11.84-10.76ZM160,200H72a48,48,0,0,1,0-96c1.1,0,2.2,0,3.3.12A88.4,88.4,0,0,0,72,128a8,8,0,0,0,16,0,72.25,72.25,0,0,1,5.06-26.54l87,95.7A71.66,71.66,0,0,1,160,200Zm88-72a87.89,87.89,0,0,1-22.35,58.61A8,8,0,0,1,213.71,176,72,72,0,0,0,117.37,70a8,8,0,0,1-9.48-12.89A88,88,0,0,1,248,128Z',
+    body: "There is no PhotoDrift server, no sign-up, and no analytics.",
+  },
+  {
+    title: "Sign-in stays in Keychain",
+    // key
+    icon: 'M216.57,39.43A80,80,0,0,0,83.91,120.78L28.69,176A15.86,15.86,0,0,0,24,187.31V216a16,16,0,0,0,16,16H72a8,8,0,0,0,8-8V208H96a8,8,0,0,0,8-8V184h16a8,8,0,0,0,5.66-2.34l9.56-9.57A79.73,79.73,0,0,0,160,176h.1A80,80,0,0,0,216.57,39.43ZM224,98.1c-1.09,34.09-29.75,61.86-63.89,61.9H160a63.7,63.7,0,0,1-23.65-4.51,8,8,0,0,0-8.84,1.68L116.69,168H96a8,8,0,0,0-8,8v16H72a8,8,0,0,0-8,8v16H40V187.31l58.83-58.82a8,8,0,0,0,1.68-8.84A63.72,63.72,0,0,1,96,95.92c0-34.14,27.81-62.8,61.9-63.89A64,64,0,0,1,224,98.1ZM192,76a12,12,0,1,1-12-12A12,12,0,0,1,192,76Z',
+    body: "Lightroom sign-in uses OAuth with PKCE, and the resulting tokens live in your macOS Keychain.",
+  },
+  {
+    title: "Cache stays on your Mac",
+    // hard-drives
+    icon: 'M208,136H48a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V152A16,16,0,0,0,208,136Zm0,64H48V152H208v48Zm0-160H48A16,16,0,0,0,32,56v48a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V56A16,16,0,0,0,208,40Zm0,64H48V56H208v48ZM192,80a12,12,0,1,1-12-12A12,12,0,0,1,192,80Zm0,96a12,12,0,1,1-12-12A12,12,0,0,1,192,176Z',
+    body: "Cached images sit in the app's own container and never leave the machine.",
   },
 ];
 ---
@@ -40,16 +79,20 @@ const features = [
   imageHeight={630}
 >
   <section class="container">
+    <p class="kicker"><a href="/projects">Projects</a> / <b>PhotoDrift</b></p>
     <header class="hero">
-      <img
-        src="/photodrift/icon.png"
-        alt="PhotoDrift app icon: a stack of photo cards on a dark rounded square"
-        width="128"
-        height="128"
-        class="icon"
-      />
       <div class="intro">
-        <h1>PhotoDrift</h1>
+        <h1>
+          <img
+            src="/projects/logos/photodrift.png"
+            alt="PhotoDrift app icon: a stack of photo cards on a dark rounded square"
+            width="44"
+            height="44"
+            class="icon"
+          />
+          PhotoDrift
+        </h1>
+        <p class="meta"><span>macOS app</span><span>2026</span></p>
         <p class="tagline">Your photos, drifting across your desktop.</p>
         <p class="muted lede">
           A macOS menu bar app that shuffles your wallpaper from Apple Photos and
@@ -73,7 +116,7 @@ const features = [
           loading="lazy"
         />
         <figcaption class="muted">
-          Pick how often the wallpaper changes and how each photo is fitted to the screen.
+          <span class="no">01</span> Pick how often the wallpaper changes and how each photo is fitted to the screen.
         </figcaption>
       </figure>
       <figure>
@@ -85,60 +128,59 @@ const features = [
           loading="lazy"
         />
         <figcaption class="muted">
-          Tick the albums you want. Apple Photos and Lightroom sit behind the same picker.
+          <span class="no">02</span> Tick the albums you want. Apple Photos and Lightroom sit behind the same picker.
         </figcaption>
       </figure>
     </div>
 
-    <h2>What it does</h2>
+    <h2 class="section-label">What it does</h2>
     <ul class="features">
       {features.map((f) => (
         <li>
+          <svg class="glyph" width="28" height="28" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+            <path d={f.icon} />
+          </svg>
           <h3>{f.title}</h3>
           <p class="muted">{f.body}</p>
         </li>
       ))}
     </ul>
 
-    <h2>Your photos stay yours</h2>
-    <p class="muted prose">
-      PhotoDrift talks to exactly two places: your local Photos library and, if you connect
-      it, Adobe's Lightroom API. There is no PhotoDrift server, no account, and no analytics.
-      Lightroom sign-in uses OAuth with PKCE, and the resulting tokens live in your macOS
-      Keychain. Cached images sit in the app's own container and never leave the machine.
-    </p>
-
-    <h2>Installing</h2>
-    <ol class="steps muted prose">
-      <li>Download the latest DMG from <a href={releases}>Releases</a>.</li>
-      <li>Drag PhotoDrift to your Applications folder.</li>
-      <li>Launch it — the icon appears in your menu bar, not the dock.</li>
-      <li>Grant Photos access when asked, then pick albums under Settings.</li>
-    </ol>
-    <p class="muted prose small">
-      Builds are signed with a Developer ID and notarized by Apple, so they open without a
-      Gatekeeper warning. Lightroom is optional; Apple Photos alone works fine.
-    </p>
+    <h2 class="section-label">Your photos stay yours</h2>
+    <ul class="features four">
+      {privacy.map((f) => (
+        <li>
+          <svg class="glyph" width="28" height="28" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+            <path d={f.icon} />
+          </svg>
+          <h3>{f.title}</h3>
+          <p class="muted">{f.body}</p>
+        </li>
+      ))}
+    </ul>
   </section>
 </Layout>
 
 <style>
-  .container { max-width: 44rem; }
+  /* Same frame as the other project pages: full site width for the title,
+     screenshots and feature grid; running copy keeps a readable measure. */
+  .kicker a { color: var(--muted); }
+  .kicker a:hover { color: var(--heading); }
 
-  .hero {
+  .hero { margin-bottom: 2.5rem; }
+  .intro { max-width: 40rem; }
+  .hero h1 { display: flex; align-items: center; gap: 0.9rem; margin: 0.6rem 0 0.5rem; }
+  .icon { width: 44px; height: 44px; border-radius: 11px; }
+  .meta {
     display: flex;
-    gap: 2rem;
-    align-items: flex-start;
-    margin-bottom: 3rem;
+    gap: 1.25rem;
+    margin: 0 0 1rem;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
   }
-  .icon {
-    width: 128px;
-    height: 128px;
-    flex-shrink: 0;
-    border-radius: 22%;
-  }
-  .intro { min-width: 0; }
-  .hero h1 { margin: 0 0 0.35rem; }
   .tagline {
     margin: 0 0 0.75rem;
     font-size: 1.15rem;
@@ -169,23 +211,34 @@ const features = [
 
   .requirements { margin: 1rem 0 0; font-size: 0.85rem; }
 
-  h2 { font-size: 1.25rem; margin: 2.5rem 0 1rem; }
+  .section-label { margin: 3.5rem 0 1.5rem; }
 
+  /* The two settings panes side by side, each at its own height. */
   .shots {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
     gap: 2rem;
   }
   .shots figure { margin: 0; }
   .shots img {
+    display: block;
     width: 100%;
-    border-radius: 0.6rem;
-    border: 1px solid var(--surface);
+    height: auto;
+    border-radius: 16px;
+    border: 1px solid var(--rule);
   }
   .shots figcaption {
-    margin-top: 0.6rem;
-    font-size: 0.85rem;
+    margin-top: 0.7rem;
+    font-size: 0.9rem;
     line-height: 1.5;
+  }
+  .no {
+    margin-right: 0.4rem;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    color: var(--accent);
   }
 
   .features {
@@ -193,21 +246,22 @@ const features = [
     padding: 0;
     margin: 0;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.5rem 2rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2rem 2.5rem;
   }
-  .features h3 { font-size: 1rem; margin: 0 0 0.3rem; font-weight: 500; }
-  .features p { margin: 0; font-size: 0.9rem; }
+  .glyph { display: block; margin-bottom: 0.7rem; color: var(--accent); }
+  .features.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .features h3 { font-size: 1.25rem; margin: 0 0 0.35rem; }
+  .features p { margin: 0; font-size: 0.95rem; }
 
-  .prose { max-width: 38rem; }
-  .prose a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
-  .small { font-size: 0.85rem; }
 
-  .steps { padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.4rem; }
-
-  @media (max-width: 34rem) {
-    .hero { flex-direction: column; gap: 1.25rem; }
-    .icon { width: 96px; height: 96px; }
-    .features { grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 56rem) {
+    .features,
+    .features.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 40rem) {
+    .shots { grid-template-columns: minmax(0, 1fr); }
+    .features,
+    .features.four { grid-template-columns: minmax(0, 1fr); }
   }
 </style>

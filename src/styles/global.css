@@ -3,11 +3,18 @@
   --surface: #161618;
   --text: #d4d4d8;
   --muted: #8a8a93;
-  --accent: #d9a553;
+  --accent: #cb7e33;
   --heading: #fff;
   --content-width: 72rem;
+  /* Archive pages: hairlines, a raised paper surface, and two system type
+     stacks (no web fonts) for display titles and catalogue metadata. */
+  --rule: #2b2b2f;
+  --paper: #1b1a18;
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', ui-serif, Georgia, serif;
+  --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
   color-scheme: dark;
-  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* One typeface for titles and body; small labels use --mono. */
+  font-family: var(--serif);
 }
 
 :root[data-theme='light'] {
@@ -15,8 +22,10 @@
   --surface: #ececee;
   --text: #27272a;
   --muted: #62626b;
-  --accent: #9a6b15;
+  --accent: #cb7e33;
   --heading: #18181b;
+  --rule: #d8d8dc;
+  --paper: #f3efe6;
   color-scheme: light;
 }
 
@@ -26,7 +35,8 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-size: 1rem;
+  /* The serif reads smaller than a sans at the same size. */
+  font-size: 1.0625rem;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
@@ -34,11 +44,18 @@ body {
 a { color: var(--text); text-decoration: none; }
 a:hover { color: var(--accent); }
 
-h1, h2, h3 { line-height: 1.2; font-weight: 600; color: var(--heading); }
+/* Every heading is set in the archive serif, at regular weight. */
+h1, h2, h3 {
+  font-family: var(--serif);
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--heading);
+}
 
 /* Consistent page chrome: same top/bottom rhythm and title treatment everywhere */
 main { padding: 1.5rem 0 2rem; }
-main h1 { font-size: 2rem; margin: 0 0 1.5rem; }
+main h1 { font-size: 2.5rem; margin: 0 0 1.5rem; }
 
 img { display: block; max-width: 100%; height: auto; }
 
@@ -49,3 +66,50 @@ img { display: block; max-width: 100%; height: auto; }
 }
 
 .muted { color: var(--muted); }
+
+/* Archive type: a catalogue label and a display line, shared by the
+   listening, movies, places and activities pages. */
+.kicker {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0;
+}
+.kicker b { color: var(--accent); font-weight: 500; }
+
+main h1.display,
+.display {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(2.25rem, 6vw, 4.25rem);
+  line-height: 1.02;
+  letter-spacing: -0.015em;
+  color: var(--heading);
+  margin: 0.5rem 0 1rem;
+  text-wrap: balance;
+}
+
+.section-label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 3.5rem 0 1.25rem;
+}
+.section-label::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--rule);
+}
+
+:where(a, button, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}

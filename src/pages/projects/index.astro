@@ -1,0 +1,136 @@
+---
+/**
+ * Projects, newest first, grouped under the year they belong to. Each is a
+ * row: its name, what it is, and where its link goes — its own page here
+ * (/projects/<slug>, with screenshots) or another site.
+ */
+import Layout from '../../layouts/Layout.astro';
+import projects from '../../data/projects.json';
+
+interface Project {
+  title: string;
+  blurb: string;
+  year: string;
+  href?: string;
+  /** The project's own mark; one without gets a tile with its initial. */
+  logo?: string;
+  /** Set for a project with its own page here, at /projects/<slug>. */
+  slug?: string;
+}
+// A project with its own page links there; the others go where `href` says.
+const list = (projects as Project[]).map((p) => ({
+  ...p,
+  href: p.slug ? `/projects/${p.slug}` : p.href,
+}));
+// `year` is one year or a span ("2015–2017", "2024–present"); a span is filed
+// under the year it ended, and one still running under this year.
+const thisYear = String(new Date().getFullYear());
+const endYear = (p: { year: string }) =>
+  p.year.endsWith('present') ? thisYear : p.year.slice(-4);
+const years = [...new Set(list.map(endYear))];
+
+/** Where a link leads: "pageloop.ai" for another site, nothing for a page here. */
+const hostOf = (href: string) =>
+  href.startsWith('/') ? null : new URL(href).hostname.replace(/^www\./, '');
+---
+<Layout title="Projects · Dinakar Tumu">
+  <section class="container">
+    <h1>Projects</h1>
+    <p class="summary muted">
+      <strong>{list.length}</strong> projects
+    </p>
+
+    {years.map((year) => (
+      <Fragment>
+        <h2 class="section-label">{year}</h2>
+        <ul role="list">
+          {list.filter((p) => endYear(p) === year).map((p) => {
+            const host = p.href ? hostOf(p.href) : null;
+            const Tag = p.href ? 'a' : 'div';
+            return (
+              <li>
+                <Tag
+                  class="project"
+                  {...(p.href ? { href: p.href } : {})}
+                  {...(host ? { target: '_blank', rel: 'noopener' } : {})}
+                >
+                  {p.logo ? (
+                    <img class="logo" src={p.logo} alt="" width="44" height="44" loading="lazy" />
+                  ) : (
+                    <span class="logo initial" aria-hidden="true">{p.title[0]}</span>
+                  )}
+                  <span class="title">{p.title}</span>
+                  <span class="blurb muted">{p.blurb}</span>
+                  <span class="where">
+                    {p.year !== year && <span class="span">{p.year}</span>}
+                    {host ? `${host} ↗` : p.href ? 'Read more →' : ''}
+                  </span>
+                </Tag>
+              </li>
+            );
+          })}
+        </ul>
+      </Fragment>
+    ))}
+  </section>
+</Layout>
+
+<style>
+  h1 { margin-bottom: 0.4rem; }
+  .summary { margin: 0; }
+  .summary strong { color: var(--heading); font-weight: 600; }
+  .section-label { margin-bottom: 0; }
+  .section-label:first-of-type { margin-top: 2.5rem; }
+
+  ul { list-style: none; margin: 0; padding: 0; }
+  li + li { border-top: 1px solid var(--rule); }
+  .project {
+    display: grid;
+    grid-template-columns: 44px minmax(10rem, 17rem) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.3rem 1.5rem;
+    padding: 1.4rem 0;
+    transition: padding-left 0.18s;
+  }
+  a.project:hover { padding-left: 0.6rem; }
+  .logo {
+    width: 44px;
+    height: 44px;
+    border-radius: 11px;
+    object-fit: contain;
+  }
+  .initial {
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--rule);
+    font-size: 1.35rem;
+    color: var(--muted);
+  }
+  .title {
+    font-size: clamp(1.6rem, 3.5vw, 2.2rem);
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+    color: var(--heading);
+  }
+  a.project:hover .title,
+  a.project:hover .where { color: var(--accent); }
+  .blurb { max-width: 38rem; }
+  .where {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .span { margin-right: 1.25rem; }
+
+  @media (max-width: 48rem) {
+    .project { grid-template-columns: 44px minmax(0, 1fr) auto; }
+    .blurb { grid-column: 2 / -1; grid-row: 2; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .project { transition: none; }
+    a.project:hover { padding-left: 0; }
+  }
+</style>

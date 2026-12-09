@@ -136,7 +136,7 @@ describe('shapeTopList', () => {
   it('maps image cdn_url and dominant color when present', () => {
     const artists = shapeTopList(topArtists);
     const withImage = artists.find((a) => a.name === 'J Dilla')!;
-    expect(withImage.image).toEqual({
+    expect(withImage.image).toMatchObject({
       url: 'https://cdn.dinakartumu.com/cdn-cgi/image/width=300,height=300,fit=cover,format=auto,quality=85/listening/artists/145/original.jpg?v=1',
       dominantColor: '#a06e3c',
     });
@@ -233,6 +233,7 @@ describe('shapeTopList', () => {
     expect(shaped[0].image).toEqual({
       url: 'https://cdn.dinakartumu.com/x.jpg',
       dominantColor: '#1a1a1a',
+      accentColor: null,
     });
   });
 });
@@ -251,13 +252,18 @@ describe('shapeRecentWatches', () => {
       monthIndex: 6,
       tmdbUrl: 'https://www.themoviedb.org/movie/1628448',
       rewatch: false,
+      shortDate: 'Jul 19',
+      director: watches[0].director,
+      runtimeMin: watches[0].runtimeMin,
+      genres: watches[0].genres,
+      tagline: watches[0].tagline,
     });
   });
 
   it('maps the poster cdn_url and dominant color when present', () => {
     const watches = shapeRecentWatches(watchingRecent);
     const strangeDays = watches.find((w) => w.title === 'Strange Days')!;
-    expect(strangeDays.image).toEqual({
+    expect(strangeDays.image).toMatchObject({
       url: 'https://cdn.dinakartumu.com/cdn-cgi/image/width=240,height=360,fit=cover,format=auto,quality=85/watching/movies/1839/original.jpg?v=1',
       dominantColor: '#000000',
     });
@@ -305,6 +311,7 @@ describe('shapeRecentWatches', () => {
     expect(shaped[0].image).toEqual({
       url: 'https://cdn.dinakartumu.com/p.jpg',
       dominantColor: '#1a1a1a',
+      accentColor: null,
     });
   });
 });
@@ -756,6 +763,9 @@ describe('shapeActivities', () => {
       stravaUrl: 'https://www.strava.com/activities/1113442572',
       place: 'Mira Mesa, California',
       routePath: expect.stringMatching(/^M \d+(\.\d)?,\d+(\.\d)? L /),
+      id: '1113442572',
+      sportType: 'Ride',
+      shortDate: 'Dec 26',
     });
   });
 

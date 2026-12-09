@@ -10,7 +10,8 @@
     "test": "vitest run",
     "import-photos": "node scripts/import-photos.mjs",
     "cache:warm": "REWIND_CACHE_WRITE=1 astro build && node scripts/cache-report.mjs",
-    "build-walk-maps": "node scripts/build-walk-maps.mjs"
+    "build-walk-maps": "node scripts/build-walk-maps.mjs",
+    "build-movement-maps": "node scripts/build-movement-maps.mjs"
   },
   "dependencies": {
     "@astrojs/react": "^4.4.2",
@@ -19,6 +20,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "astro": "^5.0.0",
+    "maplibre-gl": "^5.24.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

@@ -1,45 +1,135 @@
 ---
+/**
+ * The photos index: every photoset, newest first, grouped under the year it
+ * was shot. Each set has a row to itself: its name and count, then its cover
+ * across the full width.
+ */
 import { getCollection } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
-import PhotoSetCard from '../../components/PhotoSetCard.astro';
 import { photoUrl } from '../../lib/images';
 import { yearLabel } from '../../lib/photoset';
 
-const sets = (await getCollection('photosets')).sort((a, b) =>
-  b.data.date.localeCompare(a.data.date)
-);
+const sets = (await getCollection('photosets'))
+  .sort((a, b) => b.data.date.localeCompare(a.data.date))
+  .map(({ data }) => {
+    return {
+      slug: data.slug,
+      title: data.title,
+      cover: data.cover,
+      count: data.photos.length,
+      year: data.date.slice(0, 4),
+      // The year it was shot, or the span for a set gathered over several.
+      when: yearLabel(data.photos, data.date),
+    };
+  });
+
+const years = [...new Set(sets.map((s) => s.year))];
+const photoCount = sets.reduce((sum, s) => sum + s.count, 0);
 const ogImage = sets.length
-  ? photoUrl(sets[0].data.cover, { width: 1200, height: 630, fit: 'cover', format: 'jpeg' })
+  ? photoUrl(sets[0].cover, { width: 1200, height: 630, fit: 'cover', format: 'jpeg' })
   : undefined;
+
+const COVER_WIDTHS = [640, 960, 1280, 1920, 2240];
+const coverSrcset = (id: string) =>
+  COVER_WIDTHS.map(
+    (w) => `${photoUrl(id, { width: w, height: Math.round(w / 2), fit: 'cover' })} ${w}w`
+  ).join(', ');
 ---
 <Layout title="Photos · Dinakar Tumu" description="Photosets by Dinakar Tumu." image={ogImage}>
   <section class="container">
     <h1>Photos</h1>
-    <div class="grid">
-      {sets.map(({ data }) => {
-        const coverPhoto = data.photos.find((p) => p.id === data.cover);
-        return (
-          <PhotoSetCard
-            slug={data.slug}
-            title={data.title}
-            cover={data.cover}
-            coverWidth={coverPhoto?.width}
-            coverHeight={coverPhoto?.height}
-            count={data.photos.length}
-            year={yearLabel(data.photos, data.date)}
-          />
-        );
-      })}
-    </div>
+    <p class="summary muted">
+      <strong>{sets.length}</strong> sets · <strong>{photoCount.toLocaleString('en-US')}</strong> photos
+    </p>
+
+    {years.map((year) => (
+      <Fragment>
+        <h2 class="section-label">{year}</h2>
+        <ul class="sets" role="list">
+          {sets.filter((s) => s.year === year).map((s) => (
+            <li>
+              <a class="set" href={`/photos/${s.slug}`}>
+                <span class="caption">
+                  <span class="title">{s.title}</span>
+                  <span class="meta">
+                    {s.count} photos · {s.when}
+                  </span>
+                </span>
+                <img
+                  class="cover"
+                  src={photoUrl(s.cover, { width: 1280, height: 640, fit: 'cover' })}
+                  srcset={coverSrcset(s.cover)}
+                  sizes="(max-width: 74rem) 100vw, 70rem"
+                  alt=""
+                  width="1280"
+                  height="640"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </Fragment>
+    ))}
   </section>
 </Layout>
 
 <style>
-  .container { max-width: 44rem; }
-  .grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: clamp(1.25rem, 3vw, 2rem);
+  h1 { margin-bottom: 0.4rem; }
+  .summary { margin: 0; }
+  .summary strong { color: var(--heading); font-weight: 600; }
+  .section-label:first-of-type { margin-top: 2.5rem; }
+
+  .sets {
+    list-style: none;
     margin: 0;
+    padding: 0;
+  }
+  .sets li + li { margin-top: 2.75rem; }
+  .set { display: block; }
+  .caption {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.7rem;
+  }
+  .title {
+    font-size: 1.7rem;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    color: var(--heading);
+  }
+  .set:hover .title { color: var(--accent); }
+  .meta {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  /* One cover per set, cropped to a wide 2:1 so a row doesn't fill the
+     whole screen. */
+  .cover {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 2 / 1;
+    object-fit: cover;
+    /* Same corners as the photoset cards on the home page. */
+    border-radius: 16px;
+    background: var(--surface);
+    transition: opacity 0.2s;
+  }
+  .set:hover .cover { opacity: 0.9; }
+
+  @media (max-width: 40rem) {
+    .cover { aspect-ratio: 3 / 2; }
+    .title { font-size: 1.4rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cover { transition: none; }
   }
 </style>

@@ -1,36 +1,48 @@
 ---
 /**
- * One activities year: inline year/month header, a monthly-activities chart
- * stacked by sport type, and the activity list — each row carries a circular
- * sport-glyph chip, GPS activities add a small route thumbnail after it (rows
- * without a route keep the plain chip+name layout), the sub line joins the
- * date with the activity's city/state, and the figures adapt to the sport:
- * distance sports show miles (plus pace for runs), stationary sports show
- * duration and calories. Rendered by /activities (current year) and
- * /activities/{year}. Clicking a chart bar (or the month dropdown) filters the
- * list to that month; the header owns the selection and dims the other months.
+ * One movement year. Rendered by /activities (current year) and
+ * /activities/{year}.
+ *
+ * The page opens on one live map with the year's cities listed beside it.
+ * Picking a city flies the map there, framed on all of its routes; picking an
+ * activity — its line on the
+ * map or its tile in the gallery — zooms to that whole route and names it.
+ * Below the map, the same routes as a gallery of silhouettes, and per-sport
+ * totals for everything that has no drawing.
+ *
+ * The map is MapLibre GL over OpenFreeMap tiles, loaded only when the map
+ * scrolls into view; no token is involved. Without JavaScript the page still
+ * has the city list, the gallery and the totals.
+ *
+ * All route geometry comes from scripts/build-movement-maps.mjs, with the
+ * ground near home already cut away: src/data/movement-maps/{year}.json holds
+ * the cities and silhouettes, public/movement/{year}.json the map's lines.
+ * The API's own polylines are never drawn here: a full silhouette beside a
+ * trimmed map line would let one fill in the other. A route the script has
+ * not seen yet, or one that lies wholly inside a hidden zone, is counted in the
+ * totals without a drawing.
+ *
+ * Two filters narrow all three at once: the month (owned by MonthYearHeader,
+ * which resolves rail clicks and its own dropdown into `chart:setMonth`) and
+ * the sport (owned here).
  *
  * /v1/running/stats/years — one memoized call — lists every year that has
  * activities; a year absent from it renders its empty state without touching
- * the per-year endpoints (the year rollup 404s when a year has no runs). The
- * Strava backfill is still importing history, so empty years are expected.
+ * the per-year endpoints (the year rollup 404s when a year has no runs).
  *
- * The grid shows the complete year: /v1/running/activities caps limit at 100
- * and returns a pagination envelope, so the build walks page=1.. until a short
- * page arrives (the busiest year is ~150 activities, so 1-2 pages).
+ * /v1/running/activities caps limit at 100 and returns a pagination envelope,
+ * so the build walks page=1.. until a short page arrives.
  */
 import {
-  activityFigures,
-  buildGenreStacks,
-  ACTIVITIES_PALETTE,
+  fmtDuration,
   rewindFetch,
   shapeActivities,
   shapeRunningYears,
   type RunActivity,
-  type StackMonth,
 } from '../lib/rewind';
+import { FOOT_SPORTS } from '../lib/walk-map';
 import SportIcon from './SportIcon.astro';
-import StackedMonthlyChart from './StackedMonthlyChart.astro';
+import MonthRail from './MonthRail.astro';
 import MonthYearHeader from './MonthYearHeader.astro';
 
 type YearsJson = Parameters<typeof shapeRunningYears>[0];
@@ -56,12 +68,11 @@ const summary = summaries.find((s) => s.year === year) ?? null;
 // and would drop activities logged at midnight on Jan 1.
 const yearQuery = `from=${encodeURIComponent(`${year}-01-01T00:00:00.000Z`)}&to=${encodeURIComponent(`${year}-12-31T23:59:59.999Z`)}`;
 const PAGE_LIMIT = 100; // the API's hard cap on /v1/running/activities
-const MAX_PAGES = 30; // safety stop well past the busiest year (~150 activities)
+const MAX_PAGES = 30; // safety stop well past the busiest year (~200 activities)
 
-// Any failure throws and fails the build — never publish a page with
-// missing sections. Years without activities skip the list fetches. Year
-// pages walk the pagination envelope for the complete year.
-const runs: RunActivity[] = [];
+// Any failure throws and fails the build — never publish a page with missing
+// sections. Years without activities skip the list fetches.
+const all: RunActivity[] = [];
 if (summary) {
   for (let page = 1; page <= MAX_PAGES; page++) {
     const batch = shapeActivities(
@@ -69,143 +80,674 @@ if (summary) {
         `/v1/running/activities?${yearQuery}&limit=${PAGE_LIMIT}&page=${page}`
       )
     );
-    runs.push(...batch);
+    all.push(...batch);
     if (batch.length < PAGE_LIMIT) break;
   }
 }
 
-// Per-month sport breakdown → stacked chart, and per-month counts → header
-// count (computed client-side from the full-year activity list; no API
-// endpoint needed).
-const monthlySport: Record<string, number>[] = Array.from({ length: 12 }, () => ({}));
 const countByMonth: number[] = new Array(12).fill(0);
-for (const r of runs) {
-  const monthIndex = r.monthIndex;
-  if (monthIndex < 0 || monthIndex > 11) continue;
-  monthlySport[monthIndex][r.sport] = (monthlySport[monthIndex][r.sport] ?? 0) + 1;
-  countByMonth[monthIndex] += 1;
-}
-const stacks: StackMonth[] = buildGenreStacks(monthlySport, countByMonth, ACTIVITIES_PALETTE);
-const chartHasData = stacks.some((s) => s.total > 0);
+for (const a of all) if (a.monthIndex >= 0 && a.monthIndex <= 11) countByMonth[a.monthIndex] += 1;
 const monthsAvailable = year === currentYear ? now.getUTCMonth() + 1 : 12;
 
-const linkAttrs = (link: string | null) =>
-  link ? { href: link, target: '_blank', rel: 'noopener' } : {};
+// The year's committed cities and silhouettes, if the script has been run.
+interface City {
+  slug: string;
+  title: string;
+  extent: [number, number, number, number]; // every route of the city — the opening view
+  activities: number;
+  miles: number;
+}
+interface YearMaps {
+  cities: City[];
+  tiles: Record<string, string | null>;
+}
+const yearFiles = import.meta.glob<{ default: YearMaps }>('../data/movement-maps/*.json', {
+  eager: true,
+});
+const drawn: YearMaps = yearFiles[`../data/movement-maps/${year}.json`]?.default ?? {
+  cities: [],
+  tiles: {},
+};
+
+// Routes are the gallery; everything without a drawing is the ledger.
+const tileOf = (a: RunActivity) => drawn.tiles[a.id] ?? null;
+const routes = all.filter((a) => tileOf(a));
+const indoors = all.filter((a) => !tileOf(a));
+const byId = new Map(all.map((a) => [a.id, a]));
+
+// Off-the-map totals, one card per sport. The island carries each activity as
+// [sport index, month, seconds, miles] so the cards can follow the filters.
+const offSports = [...new Set(indoors.map((a) => a.sportType))]
+  .map((key) => {
+    const own = indoors.filter((a) => a.sportType === key);
+    return {
+      key,
+      label: own[0].sport,
+      count: own.length,
+      seconds: own.reduce((sum, a) => sum + a.durationS, 0),
+      miles: own.reduce((sum, a) => sum + a.distanceMi, 0),
+    };
+  })
+  .sort((a, b) => b.count - a.count);
+const offIsland = JSON.stringify(
+  indoors.map((a) => [
+    offSports.findIndex((s) => s.key === a.sportType),
+    a.monthIndex,
+    a.durationS,
+    a.distanceMi,
+  ])
+);
+const miles = (v: number) => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10);
+
+
+/** Colour family: on foot, on wheels, or anything else with a GPS trace. */
+const family = (sportType: string) =>
+  FOOT_SPORTS.has(sportType) ? 'foot' : sportType.includes('Ride') ? 'ride' : 'other';
+
+// Sport chips, busiest first, counted across the whole year.
+const sportCounts = new Map<string, { label: string; count: number }>();
+for (const a of all) {
+  const entry = sportCounts.get(a.sportType) ?? { label: a.sport, count: 0 };
+  entry.count += 1;
+  sportCounts.set(a.sportType, entry);
+}
+const sports = [...sportCounts.entries()]
+  .map(([key, v]) => ({ key, ...v }))
+  .sort((a, b) => b.count - a.count);
+
+// What the browser's map needs to know about each route and city.
+const mapIsland = JSON.stringify({
+  src: `/movement/${year}.json`,
+  cities: drawn.cities.map(({ slug, extent }) => ({ slug, extent })),
+  routes: Object.fromEntries(
+    routes.map((a) => [
+      a.id,
+      {
+        month: a.monthIndex,
+        sport: a.sportType,
+        family: family(a.sportType),
+        label: `${a.name} · ${a.shortDate} · ${a.distanceMi} mi`,
+        url: a.stravaUrl,
+      },
+    ])
+  ),
+}).replace(/</g, '\\u003c');
+
+const totalMiles = Math.round(all.reduce((sum, a) => sum + a.distanceMi, 0));
+const totalSeconds = all.reduce((sum, a) => sum + a.durationS, 0);
+const longest = all.reduce<RunActivity | null>(
+  (best, a) => (a.distanceMi > 0 && (best === null || a.distanceMi > best.distanceMi) ? a : best),
+  null
+);
+
+const n = (v: number) => v.toLocaleString('en-US');
 ---
 <MonthYearHeader
-  title="Activities"
+  title="Movement"
+ 
   basePath="/activities"
   year={year}
   years={years}
-  total={runs.length}
+  total={all.length}
   countByMonth={countByMonth}
   nounSingular="activity"
   nounPlural="activities"
   monthsAvailable={monthsAvailable}
 />
 
-<section class="container chart">
-  {chartHasData ? (
-    <div class="chart-card">
-      <StackedMonthlyChart
-        months={stacks}
-        caption="activities"
-        ariaLabel={`Activities per month in ${year}, by type`}
-      />
-    </div>
-  ) : (
-    <p class="muted no-data">No activities in {year}.</p>
-  )}
-</section>
+{all.length === 0 ? (
+  <section class="container">
+    <p class="muted nothing">Nothing recorded in {year}.</p>
+  </section>
+) : (
+  <div class="movement" data-movement>
+    <section class="container summary-strip">
+      <dl class="figures">
+        <div>
+          <dt>Activities</dt>
+          <dd>{n(all.length)}</dd>
+        </div>
+        <div>
+          <dt>Miles</dt>
+          <dd>{n(totalMiles)}</dd>
+        </div>
+        <div>
+          <dt>Time active</dt>
+          <dd>{fmtDuration(totalSeconds)}</dd>
+        </div>
+        {longest && (
+          <div>
+            <dt>Farthest day</dt>
+            <dd>
+              {longest.distanceMi} mi <span class="muted">· {longest.shortDate}</span>
+            </dd>
+          </div>
+        )}
+      </dl>
+    </section>
 
-<section class="container">
-  <h2>Activities · {year}</h2>
-  <ol class="list" role="list">
-    {runs.map((r) => (
-      <li data-month={r.monthIndex}>
-        <a class="row" {...linkAttrs(r.stravaUrl)}>
-          <span class="meta">
-            <span class="name-row">
-              <SportIcon sport={r.sport} />
-              {r.routePath && (
-                <svg class="route" viewBox="0 0 64 40" width="42" height="26" aria-hidden="true">
-                  <path
-                    d={r.routePath}
-                    fill="none"
-                    stroke="var(--accent)"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  />
+    {drawn.cities.length > 0 && (
+      <section class="container atlas" data-atlas>
+        <div class="cities" role="group" aria-label="City">
+          {drawn.cities.map((city, i) => (
+            <button
+              type="button"
+              class="city"
+              aria-pressed={i === 0 ? 'true' : 'false'}
+              data-city={city.slug}
+            >
+              <span class="city-name">{city.title}</span>
+              <span class="city-tally">
+                {n(city.activities)} {city.activities === 1 ? 'route' : 'routes'} · {n(city.miles)} mi
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <div class="stage">
+          <div class="frame">
+            <div class="map" id="movement-map" role="application" aria-label={`Map of ${year}'s routes`}></div>
+            <p class="map-wait muted">Loading the map…</p>
+            <div class="map-tools">
+              <button type="button" data-view="reset">Reset</button>
+              <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+              <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
+            </div>
+            <p class="tip" hidden></p>
+            <button
+              type="button"
+              class="credits-toggle"
+              aria-expanded="false"
+              aria-controls="map-credits"
+              aria-label="About this map"
+            >
+              i
+            </button>
+            <div class="credits" id="map-credits" hidden>
+              <p class="map-key">
+                <span class="key" data-family="foot">On foot</span>
+                <span class="key" data-family="ride">On wheels</span>
+              </p>
+              <p>
+                <b>Routes</b> are GPS recordings from
+                <a href="https://www.strava.com" target="_blank" rel="noopener">Strava</a>, with
+                the stretches close to home left off. <b>Map:</b>{' '}
+                <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>,
+                ©{' '}
+                <a href="https://www.openmaptiles.org" target="_blank" rel="noopener">OpenMapTiles</a>.{' '}
+                <b>Map data:</b> ©{' '}
+                <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">
+                  OpenStreetMap
+                </a>{' '}
+                contributors. <b>Drawn with</b>{' '}
+                <a href="https://maplibre.org" target="_blank" rel="noopener">MapLibre</a>.
+              </p>
+            </div>
+          </div>
+          <p class="now" aria-live="polite" hidden>
+            <span class="now-label"></span>
+            <a class="now-link" target="_blank" rel="noopener" hidden>Open on Strava ↗</a>
+          </p>
+        </div>
+        <script type="application/json" id="movement-map-data" set:html={mapIsland} />
+      </section>
+    )}
+
+    <section class="container controls">
+      <MonthRail counts={countByMonth} monthsAvailable={monthsAvailable} noun="activities" />
+      <div class="chips" role="group" aria-label="Filter by sport">
+        <button type="button" class="chip" data-sport="" aria-pressed="true">
+          All <span>{n(all.length)}</span>
+        </button>
+        {sports.map((s) => (
+          <button type="button" class="chip" data-sport={s.key} aria-pressed="false">
+            {s.label} <span>{n(s.count)}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+
+    {routes.length > 0 && (
+      <section class="container" data-section>
+        <h2 class="section-label">Routes</h2>
+        <ol class="gallery" role="list">
+          {routes.map((r) => (
+            <li
+              data-id={r.id}
+              data-month={r.monthIndex}
+              data-sport={r.sportType}
+              data-family={family(r.sportType)}
+            >
+              <button type="button" class="tile" aria-label={`Show ${r.name}, ${r.shortDate}, on the map`}>
+                <svg viewBox="0 0 120 120" aria-hidden="true">
+                  <path d={tileOf(r)} pathLength="1" />
                 </svg>
+                <span class="stamp">
+                  {r.shortDate} · {r.sport}
+                </span>
+                <span class="name">{r.name}</span>
+                <span class="sub muted">
+                  {r.distanceMi} mi · {fmtDuration(r.durationS)}
+                  {r.place && ` · ${r.place}`}
+                </span>
+              </button>
+              {r.stravaUrl && (
+                <a class="out" href={r.stravaUrl} target="_blank" rel="noopener" aria-label={`${r.name} on Strava`}>
+                  ↗
+                </a>
               )}
-              <span class="name">{r.name}</span>
-            </span>
-            <span class="sub muted">{[r.date, r.place].filter(Boolean).join(' · ')}</span>
-          </span>
-          <span class="figures muted">{activityFigures(r)}</span>
-        </a>
-      </li>
-    ))}
-    {runs.length === 0 && <li class="empty muted">No activities in {year}.</li>}
-  </ol>
-</section>
+            </li>
+          ))}
+        </ol>
+        <p class="muted none" hidden>No routes match this filter.</p>
+      </section>
+    )}
+
+    {indoors.length > 0 && (
+      <section class="container" data-off>
+        <h2 class="section-label">Off the map</h2>
+        <ul class="off" role="list">
+          {offSports.map((s) => (
+            <li data-sport={s.key}>
+              <SportIcon sport={s.label} />
+              <span class="off-name">{s.label}</span>
+              <span class="off-count">{n(s.count)}</span>
+              <span class="off-sub muted">
+                <span data-time>{fmtDuration(s.seconds)}</span>
+                <span data-miles hidden={s.miles < 0.05}> · {miles(s.miles)} mi</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p class="muted none" hidden>Nothing off the map matches this filter.</p>
+        <script type="application/json" id="off-data" set:html={offIsland} />
+      </section>
+    )}
+  </div>
+)}
 
 <style>
-  .container { max-width: 44rem; }
-  .name-row {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
+  .nothing { margin: 2rem 0; }
+
+  /* Three line colours, one per way of moving. */
+  .movement {
+    --c-foot: var(--accent);
+    --c-ride: #6fb1c9;
+    --c-other: var(--muted);
+  }
+  :global(:root[data-theme='light']) .movement { --c-ride: #24708f; }
+  [data-family='foot'] { --c: var(--c-foot); }
+  [data-family='ride'] { --c: var(--c-ride); }
+  [data-family='other'] { --c: var(--c-other); }
+
+  /* --- Year figures ------------------------------------------------------ */
+  .summary-strip { margin-top: 2rem; }
+  .figures {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.1rem 1.5rem;
+    margin: 0;
+    padding: 1.1rem 0;
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+  }
+  .figures dt {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .figures dd {
+    margin: 0.15rem 0 0;
+    font-family: var(--serif);
+    font-size: clamp(1.4rem, 3vw, 2rem);
+    line-height: 1.15;
+    color: var(--heading);
+    font-variant-numeric: tabular-nums;
+  }
+  .figures dd .muted {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
   }
 
-  /* GPS route thumbnail — absent entirely on routeless rows, so they keep
-     the plain chip+name layout with no empty gap. */
-  .route {
-    flex-shrink: 0;
-    display: block;
+  /* --- Atlas: a list of cities and one map -------------------------------- */
+  .atlas {
+    display: grid;
+    grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr);
+    gap: 1.5rem 2.5rem;
+    align-items: start;
+    margin-top: 2.5rem;
+  }
+  .cities {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid var(--rule);
+    /* As tall as the map beside it (the script keeps --map-h in step with
+       the frame); a long year scrolls inside the list instead of running on
+       past the map. */
+    max-height: var(--map-h, 40rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--rule) transparent;
+  }
+  .city { flex-shrink: 0; }
+  .city {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.1rem;
+    padding: 0.8rem 0 0.8rem 0.9rem;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+    border-left: 2px solid transparent;
+    text-align: left;
+    color: var(--muted);
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s, padding-left 0.15s;
+  }
+  .city-name {
+    font-family: var(--serif);
+    font-size: 1.3rem;
+    line-height: 1.2;
+  }
+  .city-tally {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .city:hover { color: var(--heading); }
+  .city[aria-pressed='true'] {
+    color: var(--heading);
+    border-left-color: var(--accent);
+    padding-left: 1.2rem;
+  }
+  .city[aria-pressed='true'] .city-tally { color: var(--accent); }
+
+  /* The basemap is drawn by MapLibre into .map; everything else overlays it. */
+  .frame {
+    position: relative;
+    aspect-ratio: 900 / 640;
+    overflow: hidden;
+    border: 1px solid var(--rule);
     background: var(--surface);
-    border-radius: 6px;
   }
-
-  .chart { margin-top: 1.5rem; }
-  .chart-card {
-    background: var(--surface);
-    border-radius: 12px;
-    padding: 1.25rem 1rem 0.75rem;
+  .map { position: absolute; inset: 0; }
+  .map-wait {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    pointer-events: none;
   }
-  .no-data { margin: 1rem 0 0; }
-
-  .list li.hidden { display: none; }
-
-  h2 {
-    font-size: 0.8rem;
+  .frame.ready .map-wait { display: none; }
+  /* Map controls in the site's own idiom: the same outlined mono buttons as
+     the sport chips, squared off, on the page background. */
+  .map-tools {
+    position: absolute;
+    left: 0.75rem;
+    top: 0.75rem;
+    z-index: 2;
+    display: none;
+    gap: 0.4rem;
+  }
+  .frame.ready .map-tools { display: flex; }
+  .map-tools button {
+    min-width: 2.25rem;
+    height: 2.25rem;
+    padding: 0 0.8rem;
+    font-family: var(--mono);
+    font-size: 0.72rem;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--muted);
-    margin: 2.5rem 0 1rem;
+    background: var(--bg);
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .map-tools [data-zoom] {
+    padding: 0;
+    font-size: 1rem;
+    letter-spacing: 0;
+  }
+  .map-tools button:hover {
+    color: var(--heading);
+    border-color: var(--muted);
+  }
+  .tip {
+    position: absolute;
+    z-index: 3;
+    margin: 0;
+    padding: 0.3rem 0.55rem;
+    max-width: 18rem;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.04em;
+    color: var(--bg);
+    background: var(--heading);
+    pointer-events: none;
+    transform: translate(-50%, calc(-100% - 12px));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* Map credits: a round "i" in the corner that opens a panel across the
+     bottom of the map. It replaces MapLibre's own attribution control and
+     carries the same credits and links. */
+  .credits-toggle {
+    position: absolute;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    z-index: 4;
+    display: none;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    font-family: var(--serif);
+    font-size: 1.1rem;
+    font-style: italic;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--muted);
+    background: var(--bg);
+    border: 1px solid var(--rule);
+    border-radius: 50%;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .frame.ready .credits-toggle { display: block; }
+  .credits-toggle:hover { color: var(--heading); border-color: var(--muted); }
+  .credits-toggle[aria-expanded='true'] {
+    color: var(--bg);
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .credits {
+    position: absolute;
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    z-index: 3;
+    /* Clear of the button, which stays put in the corner. */
+    padding: 1rem 3.75rem 1rem 1.2rem;
+    background: var(--bg);
+    border: 1px solid var(--rule);
+    box-shadow: 0 0.75rem 2rem -0.75rem rgb(0 0 0 / 0.55);
+  }
+  .credits[hidden] { display: none; }
+  .credits p {
+    margin: 0;
+    max-width: 46rem;
+    font-size: 0.95rem;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  .credits b { color: var(--heading); font-weight: 600; }
+  .credits a {
+    color: var(--text);
+    text-decoration: underline;
+    text-decoration-color: var(--heading);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.2em;
+  }
+  .credits a:hover { color: var(--accent); text-decoration-color: var(--accent); }
+  .frame :global(.maplibregl-cooperative-gesture-screen) {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
   }
 
-  .list {
+  .now {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 1rem;
+    min-height: 1.6rem;
+    margin: 0.8rem 0 0;
+    font-family: var(--serif);
+    font-size: 1.15rem;
+    color: var(--heading);
+  }
+  .now[hidden] { display: none; }
+  .now-link {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  /* The colour key sits at the top of the credits panel. */
+  .credits .map-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 1.25rem;
+    margin: 0 0 0.6rem;
+  }
+  .map-key .key {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .map-key .key::before {
+    content: '';
+    display: inline-block;
+    width: 1.4rem;
+    margin-right: 0.5rem;
+    vertical-align: middle;
+    border-top: 2px solid var(--c);
+  }
+
+  /* --- Controls --------------------------------------------------------- */
+  .controls { margin-top: 3rem; }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1.25rem;
+  }
+  .chip {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    background: none;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    padding: 0.55rem 0.9rem;
+    min-height: 2.4rem;
+    cursor: pointer;
+  }
+  .chip span { opacity: 0.65; margin-left: 0.25rem; }
+  .chip:hover { color: var(--heading); border-color: var(--muted); }
+  .chip[aria-pressed='true'] {
+    color: var(--bg);
+    background: var(--heading);
+    border-color: var(--heading);
+  }
+
+  /* --- Gallery ---------------------------------------------------------- */
+  .gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+    gap: 1px;
     list-style: none;
     margin: 0;
     padding: 0;
-    max-width: 44rem;
+    background: var(--rule);
+    border: 1px solid var(--rule);
   }
-  .list li + li { border-top: 1px solid var(--surface); }
-  .row {
-    display: flex;
-    align-items: baseline;
-    gap: 1rem;
-    padding: 0.55rem 0;
-  }
-  a.row[href]:hover .name { color: var(--accent); }
-  .meta {
+  .gallery li { position: relative; background: var(--bg); }
+  .gallery li.picked { box-shadow: inset 0 0 0 2px var(--accent); }
+  .gallery li.hidden { display: none; }
+  .tile {
     display: flex;
     flex-direction: column;
-    min-width: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0.9rem 0.9rem 1rem;
+    font: inherit;
+    line-height: 1.45;
+    text-align: left;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    transition: background-color 0.15s;
   }
-
+  .out {
+    position: absolute;
+    top: 0.35rem;
+    right: 0.35rem;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    color: var(--muted);
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .gallery li:hover .out,
+  .out:focus-visible { opacity: 1; }
+  @media (hover: none) {
+    .out { opacity: 1; }
+  }
+  .tile:hover { background: var(--paper); color: inherit; }
+  .tile svg {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    margin-bottom: 0.75rem;
+  }
+  .tile path {
+    fill: none;
+    stroke: var(--c);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .stamp {
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--c);
+  }
   .name {
     color: var(--heading);
     font-weight: 500;
@@ -213,27 +755,488 @@ const linkAttrs = (link: string | null) =>
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .sub { font-size: 0.85rem; }
+  .sub { font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+  .none { margin: 1rem 0 0; }
 
-  .figures {
-    margin-left: auto;
-    white-space: nowrap;
-    font-size: 0.9rem;
+  /* Draw-in: only once the script has opted the page in, so the routes are
+     fully visible without JavaScript. */
+  .animate .tile path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  .animate li.in .tile path {
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 1.1s cubic-bezier(0.3, 0, 0.2, 1);
+  }
+  /* --- Off the map: totals per sport ------------------------------------ */
+  .off {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    /* Each card draws its own hairline and they overlap by a pixel, so a
+       short last row leaves no filled-in gap behind it. */
+    gap: 0;
+    list-style: none;
+    margin: 0;
+    padding: 1px 0 0 1px;
+  }
+  .off li {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 0.15rem 0.6rem;
+    padding: 1rem;
+    margin: -1px 0 0 -1px;
+    border: 1px solid var(--rule);
+  }
+  .off li.hidden { display: none; }
+  .off-name {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .off-count {
+    grid-column: 1 / -1;
+    font-family: var(--serif);
+    font-size: 2.2rem;
+    line-height: 1.1;
+    color: var(--heading);
+    font-variant-numeric: tabular-nums;
+  }
+  .off-sub {
+    grid-column: 1 / -1;
+    font-size: 0.82rem;
     font-variant-numeric: tabular-nums;
   }
 
-  .empty { padding: 0.55rem 0; }
+  @media (max-width: 52rem) {
+    .atlas { grid-template-columns: 1fr; }
+    .cities {
+      max-height: none;
+      flex-direction: row;
+      overflow-x: auto;
+      border-top: 0;
+      border-bottom: 1px solid var(--rule);
+    }
+    .city {
+      flex: 0 0 auto;
+      padding: 0.6rem 1rem 0.6rem 0;
+      border-bottom: 2px solid transparent;
+      border-left: 0;
+    }
+    .city[aria-pressed='true'] {
+      padding-left: 0;
+      border-bottom-color: var(--accent);
+    }
+    .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 34rem) {
+    .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tile, .city, .out, .map-tools button { transition: none; }
+  }
 </style>
 
 <script>
-  // The header resolves month selection and dispatches `chart:setMonth`; filter
-  // the activity list to that month (show all when null).
-  const rows = Array.from(document.querySelectorAll<HTMLLIElement>('.list > li[data-month]'));
-  document.addEventListener('chart:setMonth', (e) => {
-    const month = (e as CustomEvent).detail?.month as number | null;
-    for (const li of rows) {
-      const m = Number(li.getAttribute('data-month'));
-      li.classList.toggle('hidden', month != null && m !== month);
+  import type { Map as MapLibreMap, GeoJSONSource, LngLatBoundsLike } from 'maplibre-gl';
+
+  type Box = [number, number, number, number];
+  interface RouteMeta {
+    month: number;
+    sport: string;
+    family: 'foot' | 'ride' | 'other';
+    label: string;
+    url: string | null;
+  }
+  interface MapData {
+    src: string;
+    cities: { slug: string; extent: Box }[];
+    routes: Record<string, RouteMeta>;
+  }
+
+  const root = document.querySelector<HTMLElement>('[data-movement]');
+  if (root) {
+    const items = Array.from(root.querySelectorAll<HTMLLIElement>('.gallery > li'));
+    const offCards = Array.from(root.querySelectorAll<HTMLLIElement>('.off > li'));
+    // [card index, month, seconds, miles] per off-the-map activity.
+    const offRows: [number, number, number, number][] = JSON.parse(
+      document.getElementById('off-data')?.textContent || '[]'
+    );
+    const fmtDuration = (seconds: number) => {
+      const total = Math.round(seconds / 60);
+      return total >= 60 ? `${Math.floor(total / 60)}h ${total % 60}m` : `${total}m`;
+    };
+    const chips = Array.from(root.querySelectorAll<HTMLButtonElement>('.chip'));
+    const sections = Array.from(root.querySelectorAll<HTMLElement>('[data-section]'));
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // --- Shared state: two filters, one city, at most one picked route -----
+    let month: number | null = null;
+    let sport = '';
+    let picked: string | null = null;
+    let hovered: string | null = null;
+    /** Set once the live map exists; no-ops until then. */
+    let mapApi: {
+      filter(): void;
+      highlight(): void;
+      fit(box: Box, tight?: boolean): void;
+      zoom(step: number): void;
+    } | null = null;
+
+    const matches = (el: Element) =>
+      (month == null || Number(el.getAttribute('data-month')) === month) &&
+      (sport === '' || el.getAttribute('data-sport') === sport);
+
+    const applyFilters = () => {
+      for (const li of items) li.classList.toggle('hidden', !matches(li));
+      mapApi?.filter();
+
+      // Re-total the off-the-map cards for the month; the sport chip picks one.
+      offCards.forEach((card, i) => {
+        const rows = offRows.filter((r) => r[0] === i && (month == null || r[1] === month));
+        const seconds = rows.reduce((sum, r) => sum + r[2], 0);
+        const mi = rows.reduce((sum, r) => sum + r[3], 0);
+        card.classList.toggle(
+          'hidden',
+          rows.length === 0 || (sport !== '' && card.dataset.sport !== sport)
+        );
+        const set = (sel: string, text: string) => {
+          const el = card.querySelector(sel);
+          if (el) el.textContent = text;
+        };
+        set('.off-count', rows.length.toLocaleString('en-US'));
+        set('[data-time]', fmtDuration(seconds));
+        const milesEl = card.querySelector<HTMLElement>('[data-miles]');
+        if (milesEl) {
+          milesEl.hidden = mi < 0.05;
+          milesEl.textContent = ` · ${mi >= 10 ? Math.round(mi) : Math.round(mi * 10) / 10} mi`;
+        }
+      });
+      const offNone = root.querySelector<HTMLElement>('[data-off] .none');
+      if (offNone) offNone.hidden = offCards.some((c) => !c.classList.contains('hidden'));
+
+      for (const section of sections) {
+        const shown = section.querySelectorAll('li:not(.hidden)').length;
+        const none = section.querySelector<HTMLElement>('.none');
+        if (none) none.hidden = shown > 0;
+      }
+    };
+
+    document.addEventListener('chart:setMonth', (e) => {
+      month = ((e as CustomEvent).detail?.month as number | null) ?? null;
+      applyFilters();
+    });
+    for (const chip of chips) {
+      chip.addEventListener('click', () => {
+        sport = chip.dataset.sport ?? '';
+        for (const c of chips) c.setAttribute('aria-pressed', String(c === chip));
+        applyFilters();
+      });
     }
-  });
+
+    // --- The map ------------------------------------------------------------
+    const atlas = root.querySelector<HTMLElement>('[data-atlas]');
+    const dataEl = document.getElementById('movement-map-data');
+    if (atlas && dataEl?.textContent) {
+      const data: MapData = JSON.parse(dataEl.textContent);
+      const frame = atlas.querySelector<HTMLElement>('.frame')!;
+      // The city list is capped at the map's height and scrolls inside it.
+      const matchHeight = () => atlas.style.setProperty('--map-h', `${frame.offsetHeight}px`);
+      matchHeight();
+      new ResizeObserver(matchHeight).observe(frame);
+      const tip = atlas.querySelector<HTMLElement>('.tip')!;
+
+      // The "i" opens the credits; Escape or a click elsewhere closes them.
+      const creditsToggle = frame.querySelector<HTMLButtonElement>('.credits-toggle')!;
+      const credits = frame.querySelector<HTMLElement>('.credits')!;
+      const showCredits = (open: boolean) => {
+        credits.hidden = !open;
+        creditsToggle.setAttribute('aria-expanded', String(open));
+      };
+      creditsToggle.addEventListener('click', () => showCredits(credits.hidden));
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !credits.hidden) {
+          showCredits(false);
+          creditsToggle.focus();
+        }
+      });
+      document.addEventListener('pointerdown', (e) => {
+        const target = e.target as Node;
+        if (!credits.hidden && !credits.contains(target) && !creditsToggle.contains(target)) {
+          showCredits(false);
+        }
+      });
+      const now = atlas.querySelector<HTMLElement>('.now')!;
+      const nowLabel = now.querySelector<HTMLElement>('.now-label')!;
+      const nowLink = now.querySelector<HTMLAnchorElement>('.now-link')!;
+      const cityButtons = Array.from(atlas.querySelectorAll<HTMLButtonElement>('.city'));
+      let city = data.cities[0];
+      const routeBox = new Map<string, Box>();
+      const routeCity = new Map<string, string | null>();
+
+      const setCity = (slug: string | null) => {
+        const next = data.cities.find((c) => c.slug === slug);
+        if (next) city = next;
+        for (const b of cityButtons) b.setAttribute('aria-pressed', String(b.dataset.city === city.slug));
+        // Keep the lit city visible inside the scrolling list, without moving the page.
+        const lit = cityButtons.find((b) => b.dataset.city === city.slug);
+        const list = lit?.parentElement;
+        if (lit && list && list.scrollHeight > list.clientHeight) {
+          const top = lit.offsetTop - list.offsetTop;
+          if (top < list.scrollTop) list.scrollTop = top;
+          else if (top + lit.offsetHeight > list.scrollTop + list.clientHeight)
+            list.scrollTop = top + lit.offsetHeight - list.clientHeight;
+        }
+      };
+
+      /** Pick a route (or clear with null): zoom to it, name it, mark its tile. */
+      const pick = (id: string | null, { scroll = false } = {}) => {
+        picked = id;
+        for (const li of items) li.classList.toggle('picked', id != null && li.dataset.id === id);
+        const meta = id ? data.routes[id] : undefined;
+        // The line under the map names the picked route; with none it is gone.
+        now.hidden = !meta;
+        nowLabel.textContent = meta ? meta.label : '';
+        nowLink.hidden = !meta?.url;
+        if (meta?.url) nowLink.href = meta.url;
+        if (id) {
+          setCity(routeCity.get(id) ?? city.slug);
+          const box = routeBox.get(id);
+          if (box) mapApi?.fit(box, true);
+          if (scroll) frame.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+        }
+        mapApi?.highlight();
+      };
+
+      for (const b of cityButtons) {
+        b.addEventListener('click', () => {
+          pick(null);
+          setCity(b.dataset.city ?? null);
+          mapApi?.fit(city.extent);
+        });
+      }
+      for (const li of items) {
+        const id = li.dataset.id ?? null;
+        li.querySelector('.tile')?.addEventListener('click', () => pick(id, { scroll: true }));
+        const hover = (on: boolean) => {
+          hovered = on ? id : null;
+          mapApi?.highlight();
+        };
+        li.addEventListener('pointerenter', () => hover(true));
+        li.addEventListener('pointerleave', () => hover(false));
+        li.addEventListener('focusin', () => hover(true));
+        li.addEventListener('focusout', () => hover(false));
+      }
+      atlas.querySelector('[data-view="reset"]')?.addEventListener('click', () => {
+        pick(null);
+        mapApi?.fit(city.extent);
+      });
+      for (const b of atlas.querySelectorAll<HTMLButtonElement>('[data-zoom]')) {
+        b.addEventListener('click', () => mapApi?.zoom(b.dataset.zoom === 'in' ? 1 : -1));
+      }
+
+      const STYLES = {
+        dark: 'https://tiles.openfreemap.org/styles/dark',
+        light: 'https://tiles.openfreemap.org/styles/positron',
+      };
+      const theme = () => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+
+      const start = async () => {
+        const [{ default: maplibregl }, geo] = await Promise.all([
+          import('maplibre-gl'),
+          fetch(data.src).then((r) => {
+            if (!r.ok) throw new Error(`map data ${r.status}`);
+            return r.json() as Promise<{
+              routes: { id: string; city: string | null; b: Box; c: [number, number][][] }[];
+            }>;
+          }),
+          import('maplibre-gl/dist/maplibre-gl.css'),
+        ]);
+
+        const features = geo.routes
+          .filter((r) => data.routes[r.id])
+          .map((r) => {
+            routeBox.set(r.id, r.b);
+            routeCity.set(r.id, r.city);
+            const meta = data.routes[r.id];
+            return {
+              type: 'Feature' as const,
+              properties: { id: r.id, month: meta.month, sport: meta.sport, family: meta.family },
+              geometry: { type: 'MultiLineString' as const, coordinates: r.c },
+            };
+          });
+
+        const map: MapLibreMap = new maplibregl.Map({
+          container: 'movement-map',
+          style: STYLES[theme()],
+          bounds: city.extent as LngLatBoundsLike,
+          fitBoundsOptions: { padding: 40 },
+          // Two fingers (or ctrl+scroll) to zoom, so the page still scrolls.
+          cooperativeGestures: true,
+          // Credits live in the page's own panel (.credits), with the same links.
+          attributionControl: false,
+          dragRotate: false,
+          pitchWithRotate: false,
+        });
+        map.touchZoomRotate.disableRotation();
+
+        // Line colours come from the page's CSS, so both themes stay in step.
+        const colour = (name: string) =>
+          getComputedStyle(root).getPropertyValue(name).trim() || '#cb7e33';
+        const draw = () => {
+          if (map.getSource('routes')) return;
+          map.addSource('routes', {
+            type: 'geojson',
+            data: { type: 'FeatureCollection', features },
+          });
+          const byFamily = [
+            'match',
+            ['get', 'family'],
+            'foot',
+            colour('--c-foot'),
+            'ride',
+            colour('--c-ride'),
+            colour('--c-other'),
+          ] as unknown as string;
+          const round = { 'line-cap': 'round', 'line-join': 'round' } as const;
+          map.addLayer({
+            id: 'routes',
+            type: 'line',
+            source: 'routes',
+            layout: round,
+            paint: { 'line-color': byFamily, 'line-width': 2.2, 'line-opacity': 0.85 },
+          });
+          map.addLayer({
+            id: 'routes-lit',
+            type: 'line',
+            source: 'routes',
+            layout: round,
+            filter: ['==', ['get', 'id'], ''],
+            paint: { 'line-color': byFamily, 'line-width': 4.5 },
+          });
+          // A fat invisible line, so a 2px route is easy to point at.
+          map.addLayer({
+            id: 'routes-hit',
+            type: 'line',
+            source: 'routes',
+            layout: round,
+            paint: { 'line-color': '#000', 'line-width': 16, 'line-opacity': 0 },
+          });
+          api.filter();
+          api.highlight();
+        };
+
+        const api = {
+          filter() {
+            if (!map.getLayer('routes')) return;
+            const conditions: unknown[] = ['all'];
+            if (month != null) conditions.push(['==', ['get', 'month'], month]);
+            if (sport !== '') conditions.push(['==', ['get', 'sport'], sport]);
+            const f = conditions.length > 1 ? conditions : null;
+            map.setFilter('routes', f as never);
+            map.setFilter('routes-hit', f as never);
+          },
+          highlight() {
+            if (!map.getLayer('routes')) return;
+            const lit = hovered ?? picked;
+            map.setFilter('routes-lit', ['==', ['get', 'id'], lit ?? '']);
+            map.setPaintProperty('routes', 'line-opacity', lit ? 0.25 : 0.85);
+          },
+          fit(box: Box, tight = false) {
+            map.fitBounds(box as LngLatBoundsLike, {
+              padding: tight ? 70 : 40,
+              maxZoom: 17,
+              duration: reduced ? 0 : 1100,
+            });
+          },
+          zoom(step: number) {
+            map.easeTo({ zoom: map.getZoom() + step, duration: reduced ? 0 : 250 });
+          },
+        };
+        (window as unknown as { __movementMap?: MapLibreMap }).__movementMap = map;
+
+        map.on('load', () => {
+          draw();
+          mapApi = api;
+          api.filter();
+          frame.classList.add('ready');
+        });
+        // setStyle wipes sources and layers; put the routes back on the new one.
+        map.on('style.load', draw);
+        new MutationObserver(() => map.setStyle(STYLES[theme()])).observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: ['data-theme'],
+        });
+
+        map.on('mousemove', 'routes-hit', (e) => {
+          const id = e.features?.[0]?.properties?.id as string | undefined;
+          if (!id) return;
+          map.getCanvas().style.cursor = 'pointer';
+          hovered = id;
+          api.highlight();
+          for (const li of items) li.classList.toggle('lit', li.dataset.id === id);
+          tip.textContent = data.routes[id]?.label ?? '';
+          tip.hidden = false;
+          const half = tip.offsetWidth / 2;
+          const x = Math.min(frame.clientWidth - half - 4, Math.max(half + 4, e.point.x));
+          tip.style.left = `${x}px`;
+          tip.style.top = `${Math.max(34, e.point.y)}px`;
+        });
+        map.on('mouseleave', 'routes-hit', () => {
+          map.getCanvas().style.cursor = '';
+          hovered = null;
+          api.highlight();
+          for (const li of items) li.classList.remove('lit');
+          tip.hidden = true;
+        });
+        map.on('click', (e) => {
+          const hit = map.queryRenderedFeatures(e.point, { layers: ['routes-hit'] })[0];
+          pick((hit?.properties?.id as string | undefined) ?? null);
+        });
+      };
+
+      // Load the map library only when the map is about to be seen.
+      let started = false;
+      const begin = () => {
+        if (started) return;
+        started = true;
+        start().catch(() => {
+          const wait = atlas.querySelector('.map-wait');
+          if (wait) wait.textContent = 'The map could not be loaded.';
+        });
+      };
+      if ('IntersectionObserver' in window) {
+        const near = new IntersectionObserver(
+          (entries) => {
+            if (entries.some((entry) => entry.isIntersecting)) {
+              near.disconnect();
+              begin();
+            }
+          },
+          { rootMargin: '300px' }
+        );
+        near.observe(frame);
+      } else {
+        begin();
+      }
+    }
+
+    // Draw the gallery lines in as they come into view.
+    if (!reduced && 'IntersectionObserver' in window) {
+      root.classList.add('animate');
+      const seen = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            entry.target.classList.add('in');
+            seen.unobserve(entry.target);
+          }
+        },
+        { rootMargin: '0px 0px -8% 0px' }
+      );
+      for (const li of items) seen.observe(li);
+    }
+  }
 </script>

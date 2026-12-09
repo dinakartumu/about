@@ -1,15 +1,21 @@
 ---
 /**
- * One listening year: header (inline year + month dropdowns), a stacked
- * monthly-plays chart colored by top artists, and the top artists / albums /
- * tracks lists. Rendered by both /listening (current year) and
+ * One listening year. Rendered by /listening (current year) and
  * /listening/{year}.
  *
- * Per-month top artists, albums, and tracks are fetched for every month of
- * every year, so selecting a month updates all three lists no matter which
- * year is shown. This costs ~24 extra API calls per past year at build time;
- * fetching only the current year's months used to leave historical years
- * showing year-level albums/tracks that ignored the month dropdown.
+ * The year is pressed as a record: twelve wedges clockwise from the top, one
+ * per month, each reaching as far from the label as that month's plays and
+ * banded by the artists who filled it, in colours taken from their artwork.
+ * Picking a wedge (or the month dropdown) turns the page to that month — the
+ * label, the artist list, the album shelf and the tracklist all follow.
+ *
+ * The shelf shows the period's albums as spines, thicker the more they were
+ * played. There are no daily counts anywhere on the page: the API's monthly
+ * totals and top lists are the finest grain it draws.
+ *
+ * Per-month top artists, albums and tracks are fetched for every month of
+ * every year (~24 extra API calls per past year at build time), so a month
+ * selection updates every list on any year.
  */
 import {
   LISTENING_FIRST_YEAR,
@@ -17,14 +23,13 @@ import {
   rewindFetch,
   shapeTopList,
   shapeTrends,
-  buildGenreStacks,
   buildArtistSparklines,
   sparklinePath,
   yearHeadline,
   type TopItem,
-  type StackMonth,
 } from '../lib/rewind';
-import StackedMonthlyChart from './StackedMonthlyChart.astro';
+import ArchiveKicker from './ArchiveKicker.astro';
+import { recordMonths, spineWidths, tuneColor, type RecordMonthInput } from '../lib/archive';
 import Sparkline from './Sparkline.astro';
 
 type TopListJson = Parameters<typeof shapeTopList>[0];
@@ -53,33 +58,6 @@ const trendPoints = shapeTrends(
 );
 // Monthly totals indexed Jan(0)..Dec(11); shapeTrends returns Jan..lastMonth.
 const monthlyTotals: number[] = Array.from({ length: 12 }, (_, m) => trendPoints[m]?.value ?? 0);
-
-// Per-month genre breakdown (one call, buckets keyed YYYY-MM with a genre→count
-// map that already includes the API's own "Other" bucket) → stacked chart.
-type GenresJson = { data: { period: string; genres: Record<string, number> }[] };
-const genresJson = await rewindFetch<GenresJson>('/v1/listening/genres');
-const monthlyGenres: (Record<string, number> | undefined)[] = new Array(12);
-for (const bucket of genresJson.data) {
-  if (!bucket.period.startsWith(`${year}-`)) continue;
-  const m = Number(bucket.period.slice(5, 7)) - 1;
-  if (m >= 0 && m <= 11) monthlyGenres[m] = bucket.genres;
-}
-
-// Previous-year monthly totals — faint "ghost" bars for months not reached yet.
-let ghostTotals: number[] = [];
-if (year - 1 >= LISTENING_FIRST_YEAR) {
-  try {
-    const prevQuery = `from=${encodeURIComponent(`${year - 1}-01-01T00:00:00Z`)}&to=${encodeURIComponent(`${year - 1}-12-31T23:59:59Z`)}`;
-    const prev = shapeTrends(
-      await rewindFetch<TrendsJson>(`/v1/listening/trends?${prevQuery}`),
-      year - 1,
-      now
-    );
-    ghostTotals = Array.from({ length: 12 }, (_, m) => prev[m]?.value ?? 0);
-  } catch {
-    ghostTotals = [];
-  }
-}
 
 // One batch per range (months in sequence; rewindFetch self-throttles to the
 // API rate window). Artists, albums, and tracks are all fetched for every
@@ -116,9 +94,6 @@ for (const { label, from, to } of ranges) {
 
 const [all] = months;
 
-// Stacked chart rows (by genre) + per-artist year sparklines.
-const stacks: StackMonth[] = buildGenreStacks(monthlyGenres, monthlyTotals);
-
 // Sparkline for every artist that appears in any list (year or a month), so
 // the client-side month swap can render a sparkline for whatever it shows.
 const sparkNames = new Set<string>();
@@ -129,28 +104,63 @@ for (const [name, series] of Object.entries(sparkSeries)) {
   sparkPathByName[name] = sparklinePath(series);
 }
 
-const chartHasData = stacks.some((s) => s.total > 0);
+const hasPlays = monthlyTotals.some((t) => t > 0);
 
 const plays = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'play' : 'plays'}`;
 const linkAttrs = (link: string | null) =>
   link ? { href: link, target: '_blank', rel: 'noopener' } : {};
 
-// Island: months augmented with each artist's sparkline path, plus the
-// calendar month index and the month's play total (for the headline).
-const islandMonths = months.map((m) => ({
-  label: m.label,
-  monthIndex: m.monthIndex,
-  total: m.monthIndex === null ? headline.totalPlays : (monthlyTotals[m.monthIndex] ?? 0),
-  artists: m.artists.map((a) => ({ ...a, spark: sparkPathByName[a.name] ?? '' })),
-  albums: m.albums,
-  tracks: m.tracks,
+// --- The record -----------------------------------------------------------
+const SIZE = 560;
+const LABEL_R = 78;
+const RIM_R = 268;
+const colourOf = (item: TopItem) => tuneColor(item.image?.dominantColor, item.name);
+const recordInput: RecordMonthInput[] = Array.from({ length: 12 }, (_, m) => ({
+  total: monthlyTotals[m] ?? 0,
+  slices: (monthlyArtists[m] ?? []).map((a) => ({
+    name: a.name,
+    value: a.playcount,
+    color: colourOf(a),
+  })),
 }));
+const record = recordMonths(recordInput, { size: SIZE, inner: LABEL_R + 6, outer: RIM_R });
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const ABBREV = MONTH_NAMES.map((m) => m.slice(0, 3));
+/** Where a month's abbreviation sits, just outside the rim. */
+const labelAt = (m: number) => {
+  const rad = (((m + 0.5) * 30 - 90) * Math.PI) / 180;
+  return { x: SIZE / 2 + (RIM_R + 16) * Math.cos(rad), y: SIZE / 2 + (RIM_R + 16) * Math.sin(rad) };
+};
+// Grooves: faint rings across the playing surface.
+const grooves = Array.from({ length: 14 }, (_, i) => LABEL_R + 14 + i * ((RIM_R - LABEL_R - 14) / 14));
+
+// Island: every period's lists, ready to render — artists with their
+// sparkline and record colour, albums with their spine width and colour.
+const islandMonths = months.map((m) => {
+  // Twelve albums across a full-width shelf: generous spines.
+  const widths = spineWidths(m.albums.map((a) => a.playcount), 52, 132);
+  return {
+    label: m.label,
+    monthIndex: m.monthIndex,
+    total: m.monthIndex === null ? headline.totalPlays : (monthlyTotals[m.monthIndex] ?? 0),
+    artists: m.artists.map((a) => ({
+      ...a,
+      spark: sparkPathByName[a.name] ?? '',
+      color: colourOf(a),
+    })),
+    albums: m.albums.map((a, i) => ({ ...a, color: colourOf(a), width: widths[i] })),
+    tracks: m.tracks,
+  };
+});
+const [allIsland] = islandMonths;
 const islandJson = JSON.stringify(islandMonths).replace(/</g, '\\u003c');
+const n = (v: number) => v.toLocaleString('en-US');
 ---
 <section class="container head">
-  <h1>Listening</h1>
+  <ArchiveKicker current="Music" year={year} />
+  <h1 class="display">Music</h1>
   <p class="summary">
-    <strong id="play-count">{headline.totalPlays.toLocaleString('en-US')}</strong>{' '}
+    <strong id="play-count">{n(headline.totalPlays)}</strong>{' '}
     <span id="play-noun">{headline.totalPlays === 1 ? 'play' : 'plays'}</span> in{' '}
     <span class="control">
       <select id="year-select" aria-label="Year">
@@ -168,246 +178,138 @@ const islandJson = JSON.stringify(islandMonths).replace(/</g, '\\u003c');
   </p>
 </section>
 
-<section class="container chart">
-  {chartHasData ? (
-    <div class="chart-card">
-      <StackedMonthlyChart
-        months={stacks}
-        ghostTotals={ghostTotals}
-        ariaLabel={`Monthly plays in ${year}, stacked by top artists`}
-      />
-    </div>
-  ) : (
-    <p class="muted no-data">No plays in {year}.</p>
-  )}
-</section>
+{!hasPlays ? (
+  <section class="container">
+    <p class="muted nothing">No plays in {year}.</p>
+  </section>
+) : (
+  <div class="music" data-music>
+    <section class="container deck">
+      <figure class="turntable">
+        <svg
+          class="record"
+          viewBox={`-26 -26 ${SIZE + 52} ${SIZE + 52}`}
+          role="group"
+          aria-label={`${year} as a record: one wedge per month, banded by artist`}
+        >
+          <circle class="vinyl" cx={SIZE / 2} cy={SIZE / 2} r={RIM_R + 4} />
+          <g class="grooves" aria-hidden="true">
+            {grooves.map((r) => <circle cx={SIZE / 2} cy={SIZE / 2} r={r} />)}
+          </g>
+          {record.map((month) => (
+            <g
+              class="wedge"
+              data-month={month.monthIndex}
+              role="button"
+              tabindex={month.total > 0 ? 0 : undefined}
+              aria-pressed="false"
+              aria-disabled={month.total > 0 ? undefined : 'true'}
+              aria-label={`${MONTH_NAMES[month.monthIndex]}: ${n(month.total)} plays`}
+            >
+              {month.segments.map((seg) => (
+                <path
+                  class={seg.color ? 'band' : 'band rest'}
+                  d={seg.d}
+                  fill={seg.color ?? undefined}
+                  data-tip={`${seg.name} · ${n(seg.value)} ${seg.value === 1 ? 'play' : 'plays'} · ${ABBREV[month.monthIndex]}`}
+                />
+              ))}
+              <path class="hit" d={month.hit} />
+            </g>
+          ))}
+          <g class="months" aria-hidden="true">
+            {ABBREV.map((label, m) => (
+              <text x={labelAt(m).x} y={labelAt(m).y} data-month={m}>{label}</text>
+            ))}
+          </g>
+          <circle class="label" cx={SIZE / 2} cy={SIZE / 2} r={LABEL_R} />
+          <circle class="spindle" cx={SIZE / 2} cy={SIZE / 2} r="4" />
+          <text class="label-top" x={SIZE / 2} y={SIZE / 2 - 30} id="label-period">{year}</text>
+          <text class="label-big" x={SIZE / 2} y={SIZE / 2 + 30} id="label-plays">{n(headline.totalPlays)}</text>
+          <text class="label-bottom" x={SIZE / 2} y={SIZE / 2 + 50}>plays</text>
+        </svg>
+        <p class="tip" hidden></p>
+      </figure>
 
-<section class="container">
-  <h2>Top Artists <span class="year-tag muted">· {year}</span></h2>
-  <ol class="list artists" id="top-artists" role="list">
-    {all.artists.map((a) => (
-      <li>
-        <a class="row" {...linkAttrs(a.link)}>
-          <span class="rank">{a.rank}</span>
-          {a.image ? (
-            <img
-              class="avatar"
-              src={a.image.url}
-              alt=""
-              width="40"
-              height="40"
-              loading="lazy"
-              decoding="async"
-              style={`background:${a.image.dominantColor}`}
-            />
-          ) : (
-            <span class="avatar placeholder" aria-hidden="true"></span>
-          )}
-          <span class="name">{a.name}</span>
-          <Sparkline
-            values={sparkSeries[a.name] ?? []}
-            ariaLabel={`Plays over time for ${a.name}`}
-          />
-          <span class="plays muted">{plays(a.playcount)}</span>
-        </a>
-      </li>
-    ))}
-    {all.artists.length === 0 && <li class="empty muted">No plays for this period.</li>}
-  </ol>
-</section>
+      <div class="side">
+        <h2 class="section-label">
+          Top artists <span class="period" data-period>{year}</span>
+        </h2>
+        <ol class="artists" id="top-artists" role="list">
+          {allIsland.artists.map((a) => (
+            <li>
+              <a class="row" {...linkAttrs(a.link)}>
+                <span class="rank">{a.rank}</span>
+                {a.image ? (
+                  <img class="avatar" src={a.image.url} alt="" width="36" height="36" loading="lazy" decoding="async" style={`background:${a.image.dominantColor};--c:${a.color}`} />
+                ) : (
+                  <span class="avatar placeholder" style={`--c:${a.color}`} aria-hidden="true"></span>
+                )}
+                <span class="name">{a.name}</span>
+                <Sparkline values={sparkSeries[a.name] ?? []} ariaLabel={`Plays over time for ${a.name}`} />
+                <span class="plays muted">{n(a.playcount)}</span>
+              </a>
+            </li>
+          ))}
+          {allIsland.artists.length === 0 && <li class="empty muted">No plays for this period.</li>}
+        </ol>
+      </div>
+    </section>
 
-<section class="container">
-  <h2>Top Albums <span class="year-tag muted">· {year}</span></h2>
-  <ol class="grid" id="top-albums" role="list">
-    {all.albums.map((a) => (
-      <li>
-        <a class="card" {...linkAttrs(a.link)}>
-          {a.image ? (
-            <img
-              class="cover"
-              src={a.image.url}
-              alt=""
-              width="160"
-              height="160"
-              loading="lazy"
-              decoding="async"
-            />
-          ) : (
-            <span class="cover placeholder" aria-hidden="true"></span>
-          )}
-          <span class="name">{a.name}</span>
-          <span class="sub muted">{a.detail}</span>
-        </a>
-      </li>
-    ))}
-    {all.albums.length === 0 && <li class="empty muted">No plays for this period.</li>}
-  </ol>
-</section>
+    <section class="container">
+      <h2 class="section-label">
+        The shelf <span class="period" data-period>{year}</span>
+      </h2>
+      <ol class="shelf" id="top-albums" role="list">
+        {allIsland.albums.map((a) => (
+          <li style={`--w:${a.width}px;--c:${a.color}`}>
+            <a class="spine" {...linkAttrs(a.link)} title={`${a.name} — ${a.detail} · ${plays(a.playcount)}`}>
+              <span class="spine-title">{a.name}</span>
+              <span class="spine-artist">{a.detail}</span>
+              {a.image && <img src={a.image.url} alt="" width="64" height="64" loading="lazy" decoding="async" />}
+            </a>
+          </li>
+        ))}
+        {allIsland.albums.length === 0 && <li class="empty muted">No plays for this period.</li>}
+      </ol>
+      <p class="shelf-note muted">Albums as spines — the thicker the spine, the more it was played.</p>
+    </section>
 
-<section class="container">
-  <h2>Top Tracks <span class="year-tag muted">· {year}</span></h2>
-  <ol class="list" id="top-tracks" role="list">
-    {all.tracks.map((t) => (
-      <li>
-        <a class="row" {...linkAttrs(t.link)}>
-          <span class="rank">{t.rank}</span>
-          <span class="meta">
-            <span class="name">{t.name}</span>
-            <span class="sub muted">{t.detail}</span>
-          </span>
-          <span class="plays muted">{plays(t.playcount)}</span>
-        </a>
-      </li>
-    ))}
-    {all.tracks.length === 0 && <li class="empty muted">No plays for this period.</li>}
-  </ol>
-</section>
+    <section class="container">
+      <h2 class="section-label">
+        Side A <span class="period" data-period>{year}</span>
+      </h2>
+      <ol class="tracks" id="top-tracks" role="list">
+        {allIsland.tracks.map((t) => (
+          <li>
+            <a class="row" {...linkAttrs(t.link)}>
+              <span class="rank">A{t.rank}</span>
+              <span class="meta">
+                <span class="name">{t.name}</span>
+                <span class="sub muted">{t.detail}</span>
+              </span>
+              <span class="plays muted">{plays(t.playcount)}</span>
+            </a>
+          </li>
+        ))}
+        {allIsland.tracks.length === 0 && <li class="empty muted">No plays for this period.</li>}
+      </ol>
+    </section>
 
-<script type="application/json" id="listening-data" set:html={islandJson} />
-
-<script>
-  // Progressive enhancement. Year select navigates; month select (current
-  // year only) swaps the three lists from the island.
-  const yearSel = document.getElementById('year-select') as HTMLSelectElement | null;
-  if (yearSel) {
-    yearSel.addEventListener('change', () => {
-      if (yearSel.value) window.location.href = yearSel.value;
-    });
-  }
-
-  type Img = { url: string; dominantColor: string } | null;
-  type Item = {
-    rank: number;
-    name: string;
-    detail: string;
-    playcount: number;
-    image: Img;
-    link: string | null;
-    spark?: string;
-  };
-  type Month = {
-    label: string;
-    monthIndex: number | null;
-    total: number;
-    artists: Item[];
-    albums: Item[];
-    tracks: Item[];
-  };
-
-  const island = document.getElementById('listening-data');
-  const monthSel = document.getElementById('month-select') as HTMLSelectElement | null;
-
-  if (island?.textContent && monthSel) {
-    const months: Month[] = JSON.parse(island.textContent);
-
-    const esc = (s: string) =>
-      s.replace(
-        /[&<>"']/g,
-        (c) =>
-          ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string
-      );
-
-    const plays = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'play' : 'plays'}`;
-
-    const avatar = (image: Img) =>
-      image
-        ? `<img class="avatar" src="${esc(image.url)}" alt="" width="40" height="40" loading="lazy" decoding="async" style="background:${esc(image.dominantColor)}">`
-        : `<span class="avatar placeholder" aria-hidden="true"></span>`;
-
-    const cover = (image: Img) =>
-      image
-        ? `<img class="cover" src="${esc(image.url)}" alt="" width="160" height="160" loading="lazy" decoding="async">`
-        : `<span class="cover placeholder" aria-hidden="true"></span>`;
-
-    const spark = (a: Item) =>
-      a.spark
-        ? `<svg class="spark" viewBox="0 0 96 16" width="96" height="16" role="img" aria-label="Plays over time for ${esc(a.name)}" preserveAspectRatio="none" style="display:block;overflow:visible"><path d="${a.spark}" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>`
-        : '';
-
-    const wrap = (link: string | null, cls: string, inner: string) =>
-      `<a class="${cls}"${link ? ` href="${esc(link)}" target="_blank" rel="noopener"` : ''}>${inner}</a>`;
-
-    const artistLi = (a: Item) =>
-      `<li>${wrap(
-        a.link,
-        'row',
-        `<span class="rank">${a.rank}</span>${avatar(a.image)}<span class="name">${esc(a.name)}</span>${spark(a)}<span class="plays muted">${plays(a.playcount)}</span>`
-      )}</li>`;
-
-    const albumLi = (a: Item) =>
-      `<li>${wrap(
-        a.link,
-        'card',
-        `${cover(a.image)}<span class="name">${esc(a.name)}</span><span class="sub muted">${esc(a.detail)}</span>`
-      )}</li>`;
-
-    const trackLi = (t: Item) =>
-      `<li>${wrap(
-        t.link,
-        'row',
-        `<span class="rank">${t.rank}</span><span class="meta"><span class="name">${esc(t.name)}</span><span class="sub muted">${esc(t.detail)}</span></span><span class="plays muted">${plays(t.playcount)}</span>`
-      )}</li>`;
-
-    const fill = (id: string, items: Item[], render: (i: Item) => string) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.innerHTML = items.length
-        ? items.map(render).join('')
-        : '<li class="empty muted">No plays for this period.</li>';
-    };
-
-    const countEl = document.getElementById('play-count');
-    const nounEl = document.getElementById('play-noun');
-
-    // Apply an island index (0 = All months): swap the lists, update the
-    // headline count, and tell the chart which calendar month to highlight.
-    const applyMonth = (index: number) => {
-      const m = months[index];
-      if (!m) return;
-      fill('top-artists', m.artists, artistLi);
-      fill('top-albums', m.albums, albumLi);
-      fill('top-tracks', m.tracks, trackLi);
-      if (countEl) countEl.textContent = m.total.toLocaleString('en-US');
-      if (nounEl) nounEl.textContent = m.total === 1 ? 'play' : 'plays';
-      document.dispatchEvent(
-        new CustomEvent('chart:setMonth', { detail: { month: m.monthIndex } })
-      );
-    };
-
-    monthSel.addEventListener('change', () => applyMonth(Number(monthSel.value)));
-
-    // Clicking a chart bar selects that calendar month (0..11 → island index),
-    // or unselects it (back to "all months") when it's already the active one.
-    document.addEventListener('chart:selectMonth', (e) => {
-      const month = (e as CustomEvent).detail?.month as number;
-      const index = months.findIndex((mm) => mm.monthIndex === month);
-      if (index < 0) return;
-      const next = String(index) === monthSel.value ? 0 : index;
-      monthSel.value = String(next);
-      applyMonth(next);
-    });
-
-    // If the browser restored a non-default month (reload/bfcache), sync the
-    // lists + headline + chart to match the shown selection.
-    if (monthSel.value && monthSel.value !== '0') applyMonth(Number(monthSel.value));
-  }
-</script>
+    <script type="application/json" id="listening-data" set:html={islandJson} />
+  </div>
+)}
 
 <style>
-  .container { max-width: 44rem; }
-  .head h1 { margin-bottom: 0.4rem; }
+  .head { padding-top: 1rem; }
+  .nothing { margin: 2rem 0; }
   .summary {
     margin: 0;
-    font-size: 1rem;
+    font-size: 1.05rem;
     color: var(--muted);
   }
   .summary strong { color: var(--heading); font-weight: 600; }
-
-  /* Inline underlined dropdowns in the summary line */
-  .control {
-    position: relative;
-    display: inline-block;
-  }
+  .control { position: relative; display: inline-block; }
   .control select {
     appearance: none;
     -webkit-appearance: none;
@@ -434,115 +336,388 @@ const islandJson = JSON.stringify(islandMonths).replace(/</g, '\\u003c');
   }
   .control select:hover { border-color: var(--heading); }
 
-  .chart { margin-top: 1.5rem; }
-  .chart-card {
-    background: var(--surface);
-    border-radius: 12px;
-    padding: 1.25rem 1rem 0.75rem;
+  /* --- Deck: the record and the artists beside it ------------------------ */
+  .deck {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: clamp(1.5rem, 5vw, 4rem);
+    align-items: start;
+    margin-top: 2rem;
   }
-  .no-data { margin: 1rem 0 0; }
-
-  h2 {
-    font-size: 0.8rem;
-    letter-spacing: 0.08em;
+  .turntable { position: relative; margin: 0; }
+  .record { display: block; width: 100%; height: auto; overflow: visible; }
+  .vinyl { fill: #0a0a0b; stroke: var(--rule); stroke-width: 1; }
+  /* Light theme: the disc is paper, not black vinyl, with dark grooves. */
+  :global(:root[data-theme='light']) .vinyl { fill: var(--paper); }
+  :global(:root[data-theme='light']) .grooves circle { stroke: #000000; stroke-opacity: 0.06; }
+  :global(:root[data-theme='light']) .band.rest { fill: #8a8577; fill-opacity: 0.28; }
+  .grooves circle {
+    fill: none;
+    stroke: #ffffff;
+    stroke-opacity: 0.045;
+    stroke-width: 1;
+  }
+  .band { transition: opacity 0.2s; }
+  .band.rest { fill: #6b6b73; fill-opacity: 0.4; }
+  .hit { fill: transparent; }
+  .wedge { cursor: pointer; outline: none; }
+  .wedge[aria-disabled='true'] { cursor: default; }
+  .wedge:focus-visible .hit {
+    stroke: var(--accent);
+    stroke-width: 2;
+  }
+  .record.has-selection .wedge[aria-pressed='false'] .band { opacity: 0.22; }
+  .wedge:hover .band { opacity: 1 !important; }
+  .months text {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: var(--muted);
-    margin: 2.5rem 0 1rem;
+    text-anchor: middle;
+    dominant-baseline: middle;
+    fill: var(--muted);
   }
-  h2 .year-tag { text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .months text.on { fill: var(--accent); }
+  .label { fill: var(--accent); }
+  .spindle { fill: var(--bg); }
+  .record text[class^='label-'] {
+    text-anchor: middle;
+    fill: #16130c;
+  }
+  .label-top,
+  .label-bottom {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+  .label-big {
+    font-family: var(--serif);
+    font-size: 26px;
+  }
+  .tip {
+    position: absolute;
+    z-index: 1;
+    margin: 0;
+    padding: 0.3rem 0.55rem;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.04em;
+    color: var(--bg);
+    background: var(--heading);
+    pointer-events: none;
+    transform: translate(-50%, calc(-100% - 12px));
+    white-space: nowrap;
+  }
+  .period {
+    color: var(--accent);
+    letter-spacing: 0.1em;
+  }
+  .side .section-label { margin-top: 0.5rem; }
 
-  /* Ranked rows shared by artists and tracks */
-  .list {
+  /* --- Lists -------------------------------------------------------------- */
+  .artists,
+  .tracks {
     list-style: none;
     margin: 0;
     padding: 0;
-    max-width: 44rem;
   }
-  .list :global(.row) {
+  .artists li + li,
+  .tracks li + li { border-top: 1px solid var(--rule); }
+  .row {
     display: flex;
     align-items: center;
-    gap: 1rem;
-    padding: 0.5rem 0;
+    gap: 0.75rem;
+    padding: 0.45rem 0;
+    min-height: 2.75rem;
   }
-  .list :global(a.row[href]:hover .name) { color: var(--accent); }
-  .list :global(.rank) {
-    flex-shrink: 0;
-    width: 1.4rem;
-    text-align: right;
+  a.row[href]:hover .name { color: var(--accent); }
+  .rank {
+    flex: 0 0 1.6rem;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
     color: var(--muted);
-    font-variant-numeric: tabular-nums;
   }
-  .list :global(.avatar) {
+  .avatar {
     flex-shrink: 0;
-    width: 40px;
-    height: 40px;
+    width: 36px;
+    height: 36px;
     border-radius: 50%;
     object-fit: cover;
+    /* Ringed in the colour this artist wears on the record. */
+    box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--c);
   }
-  .list :global(.meta) {
-    display: flex;
-    flex-direction: column;
+  .avatar.placeholder { display: block; background: var(--c); }
+  .name {
+    flex: 1;
     min-width: 0;
-  }
-  /* Artist rows: name takes the slack, sparkline + plays sit at the right */
-  .artists :global(.row) > :global(.name) {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-  .artists :global(.spark) {
-    flex: 0 0 auto;
-    width: 96px;
-    height: 16px;
-    color: var(--muted);
-  }
-  .list :global(.plays) {
-    flex-shrink: 0;
-    margin-left: auto;
-    white-space: nowrap;
-    font-size: 0.9rem;
-  }
-  .artists :global(.plays) { margin-left: 0; width: 5.5rem; text-align: right; }
-
-  /* Album grid */
-  .grid {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    /* minmax(0, 1fr), not 1fr: a nowrap album name would otherwise set a huge
-       min-content width on its column, making the columns uneven and the grid
-       overflow. minmax(0,…) forces equal columns and lets names ellipsis. */
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 1.1rem 1rem;
-  }
-  .grid :global(li) { min-width: 0; }
-  .grid :global(.card) { display: flex; flex-direction: column; }
-  .grid :global(a.card[href]:hover .name) { color: var(--accent); }
-  .grid :global(.cover) {
-    width: 100%;
-    aspect-ratio: 1;
-    border-radius: 6px;
-    object-fit: cover;
-    margin-bottom: 0.4rem;
-    /* Neutral loading background so lazy/below-fold covers don't flash a
-       light box (album art dominant colors are often light). */
-    background: var(--surface);
-  }
-
-  /* Shared bits — also produced by the client-side swap */
-  section :global(.name) {
     color: var(--heading);
     font-weight: 500;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  section :global(.sub) { font-size: 0.85rem; }
-  section :global(.placeholder) { display: block; background: var(--surface); }
-  section :global(.empty) { padding: 0.55rem 0; list-style: none; }
+  .meta { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+  .sub { font-size: 0.85rem; }
+  .plays {
+    margin-left: auto;
+    white-space: nowrap;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .artists :global(.spark) { flex: 0 0 72px; width: 72px; color: var(--muted); }
+  .tracks { columns: 2; column-gap: 3rem; }
+  .tracks li { break-inside: avoid; border-top: 0 !important; border-bottom: 1px solid var(--rule); }
+  .empty { padding: 0.55rem 0; }
 
-  @media (max-width: 34rem) {
-    .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .artists :global(.spark) { width: 64px; }
+  /* --- The shelf ---------------------------------------------------------- */
+  .shelf {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    list-style: none;
+    margin: 0;
+    padding: 0 0.5rem;
+    overflow-x: auto;
+    border-bottom: 6px solid var(--rule);
+  }
+  .shelf li { flex: 0 0 var(--w); }
+  .shelf li.empty { flex: 1; }
+  .spine {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.6rem;
+    height: 17rem;
+    padding: 0.7rem 0 0;
+    color: #fff;
+    background: linear-gradient(90deg, rgb(0 0 0 / 0.28), transparent 22%, transparent 78%, rgb(0 0 0 / 0.28)), var(--c);
+    transition: transform 0.18s;
+    overflow: hidden;
+  }
+  .spine:hover,
+  .spine:focus-visible {
+    color: #fff;
+    transform: translateY(-0.6rem);
+  }
+  .spine-title,
+  .spine-artist {
+    writing-mode: vertical-rl;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+  }
+  .spine-title {
+    flex: 1 1 auto;
+    min-height: 0;
+    font-family: var(--serif);
+    font-size: 0.95rem;
+    line-height: 1;
+  }
+  .spine-artist {
+    flex: 0 1 auto;
+    max-height: 6rem;
+    font-family: var(--mono);
+    font-size: 0.58rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    opacity: 0.85;
+  }
+  .spine img {
+    flex-shrink: 0;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: cover;
+  }
+  .shelf-note { margin: 0.8rem 0 0; font-size: 0.85rem; }
+
+  @media (max-width: 52rem) {
+    .deck { grid-template-columns: minmax(0, 1fr); }
+    .record { overflow: hidden; }
+    .tracks { columns: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .band, .spine { transition: none; }
+    .spine:hover, .spine:focus-visible { transform: none; }
   }
 </style>
+
+<script>
+  // Progressive enhancement. The year select navigates; the month select and
+  // the record's wedges swap every list from the island.
+  const yearSel = document.getElementById('year-select') as HTMLSelectElement | null;
+  if (yearSel) {
+    yearSel.addEventListener('change', () => {
+      if (yearSel.value) window.location.href = yearSel.value;
+    });
+  }
+
+  type Img = { url: string; dominantColor: string } | null;
+  type Item = {
+    rank: number;
+    name: string;
+    detail: string;
+    playcount: number;
+    image: Img;
+    link: string | null;
+    spark?: string;
+    color?: string;
+    width?: number;
+  };
+  type Month = {
+    label: string;
+    monthIndex: number | null;
+    total: number;
+    artists: Item[];
+    albums: Item[];
+    tracks: Item[];
+  };
+
+  const island = document.getElementById('listening-data');
+  const monthSel = document.getElementById('month-select') as HTMLSelectElement | null;
+
+  if (island?.textContent && monthSel) {
+    const months: Month[] = JSON.parse(island.textContent);
+    const allTotal = months[0]?.total ?? 0;
+    const yearLabel = document.getElementById('label-period')?.textContent ?? '';
+
+    const esc = (s: string) =>
+      s.replace(
+        /[&<>"']/g,
+        (c) =>
+          ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string
+      );
+    const n = (v: number) => v.toLocaleString('en-US');
+    const plays = (v: number) => `${n(v)} ${v === 1 ? 'play' : 'plays'}`;
+
+    const avatar = (a: Item) =>
+      a.image
+        ? `<img class="avatar" src="${esc(a.image.url)}" alt="" width="36" height="36" loading="lazy" decoding="async" style="background:${esc(a.image.dominantColor)};--c:${esc(a.color ?? '')}">`
+        : `<span class="avatar placeholder" style="--c:${esc(a.color ?? '')}" aria-hidden="true"></span>`;
+
+    const spark = (a: Item) =>
+      a.spark
+        ? `<svg class="spark" viewBox="0 0 96 16" width="96" height="16" role="img" aria-label="Plays over time for ${esc(a.name)}" preserveAspectRatio="none" style="display:block;overflow:visible"><path d="${a.spark}" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+        : '';
+
+    const wrap = (link: string | null, cls: string, inner: string, title = '') =>
+      `<a class="${cls}"${title ? ` title="${esc(title)}"` : ''}${link ? ` href="${esc(link)}" target="_blank" rel="noopener"` : ''}>${inner}</a>`;
+
+    const artistLi = (a: Item) =>
+      `<li>${wrap(
+        a.link,
+        'row',
+        `<span class="rank">${a.rank}</span>${avatar(a)}<span class="name">${esc(a.name)}</span>${spark(a)}<span class="plays muted">${n(a.playcount)}</span>`
+      )}</li>`;
+
+    const albumLi = (a: Item) =>
+      `<li style="--w:${a.width ?? 30}px;--c:${esc(a.color ?? '')}">${wrap(
+        a.link,
+        'spine',
+        `<span class="spine-title">${esc(a.name)}</span><span class="spine-artist">${esc(a.detail)}</span>${
+          a.image
+            ? `<img src="${esc(a.image.url)}" alt="" width="64" height="64" loading="lazy" decoding="async">`
+            : ''
+        }`,
+        `${a.name} — ${a.detail} · ${plays(a.playcount)}`
+      )}</li>`;
+
+    const trackLi = (t: Item) =>
+      `<li>${wrap(
+        t.link,
+        'row',
+        `<span class="rank">A${t.rank}</span><span class="meta"><span class="name">${esc(t.name)}</span><span class="sub muted">${esc(t.detail)}</span></span><span class="plays muted">${plays(t.playcount)}</span>`
+      )}</li>`;
+
+    // Astro scopes this component's CSS with a data attribute; rows rendered
+    // here must carry it too or they would lose their styles.
+    const scope =
+      document.getElementById('top-artists')?.getAttributeNames().find((a) => a.startsWith('data-astro-cid-')) ?? '';
+    const fill = (id: string, items: Item[], render: (i: Item) => string) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.innerHTML = items.length
+        ? items.map(render).join('')
+        : '<li class="empty muted">No plays for this period.</li>';
+      if (scope) for (const node of el.querySelectorAll('*')) node.setAttribute(scope, '');
+    };
+
+    const countEl = document.getElementById('play-count');
+    const nounEl = document.getElementById('play-noun');
+    const labelPeriod = document.getElementById('label-period');
+    const labelPlays = document.getElementById('label-plays');
+    const record = document.querySelector<SVGSVGElement>('.record');
+    const wedges = Array.from(document.querySelectorAll<SVGGElement>('.wedge'));
+    const monthLabels = Array.from(document.querySelectorAll<SVGTextElement>('.months text'));
+    const periods = Array.from(document.querySelectorAll<HTMLElement>('[data-period]'));
+
+    // Apply an island index (0 = All months): swap the lists, the headline,
+    // the record's label, and which wedge is lit.
+    const applyMonth = (index: number) => {
+      const m = months[index];
+      if (!m) return;
+      fill('top-artists', m.artists, artistLi);
+      fill('top-albums', m.albums, albumLi);
+      fill('top-tracks', m.tracks, trackLi);
+      if (countEl) countEl.textContent = n(m.total);
+      if (nounEl) nounEl.textContent = m.total === 1 ? 'play' : 'plays';
+      const period = m.monthIndex === null ? yearLabel : `${m.label} ${yearLabel}`;
+      for (const el of periods) el.textContent = period;
+      if (labelPeriod) labelPeriod.textContent = m.monthIndex === null ? yearLabel : m.label.slice(0, 3);
+      if (labelPlays) labelPlays.textContent = n(m.monthIndex === null ? allTotal : m.total);
+      record?.classList.toggle('has-selection', m.monthIndex !== null);
+      for (const w of wedges) {
+        w.setAttribute('aria-pressed', String(Number(w.dataset.month) === m.monthIndex));
+      }
+      for (const t of monthLabels) t.classList.toggle('on', Number(t.dataset.month) === m.monthIndex);
+    };
+
+    monthSel.addEventListener('change', () => applyMonth(Number(monthSel.value)));
+
+    // A wedge selects its month, or returns to the whole year on a second pick.
+    const pickMonth = (month: number) => {
+      const index = months.findIndex((mm) => mm.monthIndex === month);
+      if (index < 0) return;
+      const next = String(index) === monthSel.value ? 0 : index;
+      monthSel.value = String(next);
+      applyMonth(next);
+    };
+    const tip = document.querySelector<HTMLElement>('.turntable .tip');
+    const turntable = document.querySelector<HTMLElement>('.turntable');
+    for (const w of wedges) {
+      if (w.getAttribute('aria-disabled') === 'true') continue;
+      const month = Number(w.dataset.month);
+      w.addEventListener('click', () => pickMonth(month));
+      w.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        pickMonth(month);
+      });
+      // Name the band under the pointer.
+      w.addEventListener('pointermove', (e) => {
+        if (!tip || !turntable) return;
+        const band = document
+          .elementsFromPoint(e.clientX, e.clientY)
+          .find((el) => el.classList.contains('band')) as SVGPathElement | undefined;
+        if (!band?.dataset.tip) {
+          tip.hidden = true;
+          return;
+        }
+        const box = turntable.getBoundingClientRect();
+        tip.textContent = band.dataset.tip;
+        tip.hidden = false;
+        tip.style.left = `${e.clientX - box.left}px`;
+        tip.style.top = `${e.clientY - box.top}px`;
+      });
+      w.addEventListener('pointerleave', () => {
+        if (tip) tip.hidden = true;
+      });
+    }
+
+    // If the browser restored a non-default month (reload/bfcache), sync up.
+    if (monthSel.value && monthSel.value !== '0') applyMonth(Number(monthSel.value));
+  }
+</script>

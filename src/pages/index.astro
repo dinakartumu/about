@@ -17,9 +17,6 @@ const ogImage = new URL('/portrait.jpg', Astro.site).href;
       walking new neighborhoods with a camera — most of what I shoot ends up in
       <a href="/photos">photosets</a>.
     </p>
-    <p class="muted">
-      <a href="mailto:dinakar91@gmail.com">Email</a> · <a href="https://github.com/dinakartumu">GitHub</a>
-    </p>
   </section>
 
   {recent.length > 0 && (
@@ -46,11 +43,13 @@ const ogImage = new URL('/portrait.jpg', Astro.site).href;
 </Layout>
 
 <style>
-  .container { max-width: 44rem; }
-  h2 { font-size: 1.1rem; margin: 2rem 0 1rem; }
+  /* Full site width; the intro keeps a readable measure inside it. */
+  .intro p { max-width: 40rem; }
+  h2 { font-size: 1.5rem; margin: 2rem 0 1rem; }
   .grid {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+    align-items: start;
     gap: clamp(1.25rem, 3vw, 2rem);
     margin-bottom: 2rem;
   }

@@ -25,6 +25,7 @@ export const GET: APIRoute = async ({ site }) => {
 ${sets.map(({ data }) => `- [${data.title}](${url(`/photos/${data.slug}/`)})`).join('\n')}
 
 ## Logs
+- [Log](${url('/log/')}): index of the four logs below
 - [Activities](${url('/activities/')}): recent activities with distance, pace and a monthly chart
 - [Listening](${url('/listening/')}): top artists, albums and tracks by year
 - [Movies](${url('/movies/')}): recently watched films with ratings

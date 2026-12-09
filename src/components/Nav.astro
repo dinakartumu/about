@@ -1,4 +1,5 @@
 ---
+import { inArchive } from '../lib/archive';
 // Icon markup is Lucide-style: 24x24 viewBox, currentColor stroke, matches
 // the theme toggle below.
 const links = [
@@ -13,24 +14,10 @@ const links = [
     icon: '<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/>',
   },
   {
-    href: '/listening',
-    label: 'Listening',
-    icon: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
-  },
-  {
-    href: '/movies',
-    label: 'Movies',
-    icon: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18M17 3v18M3 7.5h4M3 12h18M3 16.5h4M17 7.5h4M17 16.5h4"/>',
-  },
-  {
-    href: '/places',
-    label: 'Places',
-    icon: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
-  },
-  {
-    href: '/activities',
-    label: 'Activities',
-    icon: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+    // Movement, Cinema, Music and Places live behind this one entry.
+    href: '/log',
+    label: 'Log',
+    icon: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
   },
   {
     href: '/about',
@@ -39,6 +26,8 @@ const links = [
   },
 ];
 const current = Astro.url.pathname;
+const isCurrent = (href: string) =>
+  href === '/log' ? inArchive(current) : current.startsWith(href);
 ---
 <header class="container">
   <nav>
@@ -52,7 +41,7 @@ const current = Astro.url.pathname;
               class="icon-link"
               aria-label={label}
               data-tip={label}
-              aria-current={current.startsWith(href) ? 'page' : undefined}
+              aria-current={isCurrent(href) ? 'page' : undefined}
             >
               <svg
                 width="18"
@@ -100,16 +89,31 @@ const current = Astro.url.pathname;
 </script>
 
 <style>
-  .container { max-width: 44rem; }
   nav {
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 1.5rem 0;
   }
-  .name { font-weight: 600; color: var(--heading); }
+  .name {
+    font-family: var(--serif);
+    font-size: 1.3rem;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+    color: var(--heading);
+  }
   .right { display: flex; align-items: center; gap: 1rem; }
   ul { display: flex; gap: 0.35rem; list-style: none; margin: 0; padding: 0; }
+  /* Small phones: tighten the icon row so the whole header fits. */
+  @media (max-width: 24rem) {
+    nav { gap: 0.5rem; }
+    .name { font-size: 1.15rem; }
+    .right { gap: 0.25rem; }
+    ul { gap: 0; }
+    ul .icon-link { padding: 0.2rem; }
+    .right #theme-toggle { padding-left: 0.2rem; padding-right: 0.2rem; }
+  }
 
   .icon-link {
     position: relative;
