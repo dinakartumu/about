@@ -3,11 +3,12 @@
 **Date:** 2026-12-10  
 **Status:** Proposed — design review required  
 **Scope:** Music, movies, places, activities, archive navigation and a cross-collection date view  
-**Site:** https://dinakartumu.com/activities/
+**Site:** https://dinakartumu.com — `/listening`, `/movies`, `/places`, `/activities`  
+**Builds on:** `2026-07-20-listening-page-design.md` and `2026-07-20-listening-movies-pages.md`, which describe the pages this would change
 
 ## 1. Goal and design thesis
 
-Replace borrowed visual patterns with an identity derived from the actual collection. Treat the site as a curated digital museum of a life, not a dashboard for Last.fm, movie trackers, check-ins or workouts. Music, cinema, places and movement are different ways of remembering time. The archive can share the memory-first philosophy of Nostaliga without exposing its private data.
+Replace borrowed visual patterns with an identity derived from the actual collection. Treat the site as a curated digital museum of a life, not a dashboard for Last.fm, movie trackers, check-ins or workouts. Music, cinema, places and movement are different ways of remembering time. The archive can share the memory-first philosophy of Nostalgia without exposing its private data.
 
 **Design rule: every collection should have one signature artifact that only the owner's data can produce.**
 
@@ -16,7 +17,7 @@ Replace borrowed visual patterns with an identity derived from the actual collec
 - Combine editorial typography, analog archival references and restrained, tactile interactions; avoid elaborate skeuomorphism that hinders navigation.
 - Each collection should be recognizable, usable on mobile, searchable and safe to publish.
 
-This proposal is based on the preceding 13-page concept report, *A Collection of Days*. The individual music, movie and places pages have not received a verified layout audit. Illustrative wireframes below are schematic, not live records or final assets.
+This proposal is based on the preceding 13-page concept report, *A Collection of Days*. Section 9 records what the repository already has; the layout of each existing page still needs a visual review against this proposal. Illustrative wireframes below are schematic, not live records or final assets.
 
 ## 2. Archive entrance and information architecture
 
@@ -37,7 +38,7 @@ Things I've collected along the way.
 ```
 
 - Four previews show actual public artifacts, not generic icons or stats panels.
-- Persistent navigation: Archive, Music, Cinema, Places, Movement.
+- Persistent navigation: Archive, Music, Cinema, Places, Movement. These are display names only. The routes stay `/listening`, `/movies`, `/places` and `/activities` (each with `/{year}`), and the existing Photos, Projects and About links stay in the nav. Only the archive index and the day view would be new routes.
 - Preserve existing public URLs and links wherever practical; audit before deciding on any new routes. Use permanent redirects for intentional renames.
 - Hierarchy: archive → collection → year/city/record. The date view connects collections without replacing their dedicated experiences.
 - Year, date, view mode and filters should be shareable via URLs; back navigation restores filter and scroll state.
@@ -212,16 +213,16 @@ ARCHIVE / DAY VIEW
 | Rust | #8B4938 |
 | Olive | #78816A |
 | Sand | #BBA484 |
-| Display | Newsreader or Instrument Serif; 48–72px desktop, 36–44px mobile |
+| Display | Newsreader or Instrument Serif (new web font, needs approval); 48–72px desktop, 36–44px mobile |
 | Body/UI | Inter or existing neutral sans-serif; 16–18px body, 14–16px controls |
-| Metadata | IBM Plex Mono; 11–13px dates/labels, larger for essential info |
+| Metadata | IBM Plex Mono (new web font, needs approval); 11–13px dates/labels, larger for essential info |
 | Grid | 12-column desktop, 6-column tablet, 4-column mobile |
 | Spacing | 4px base, 24–48px gutters where space permits |
 | Surfaces | Thin rules, subtle texture if legible, modest radii, no heavy shadows |
 | Motion | 150–250ms purposeful transitions; respect reduced motion |
 | Dark mode | Warm charcoal and off-white text; independently test contrast |
 
-These are candidate tokens, not finalized design decisions. Prototype against the existing photo-forward site and keep the shared global identity intact. Olive and sand may be decorative rather than small-text colors. Use original imagery and iconography, not copies of another designer's layouts or assets.
+These are candidate tokens, not finalized design decisions. They differ from the site as it stands: `src/styles/global.css` is dark by default (`--bg: #0c0c0d`) with a light theme toggle (`--bg: #fafafa`) and uses the system UI font throughout, with no web fonts loaded. Adopting paper, serif and mono type is therefore a change to the whole site's identity, not just these four pages, and is the first decision to settle (open decision 6). Prototype against the existing photo-forward site before committing. Olive and sand may be decorative rather than small-text colors. Use original imagery and iconography, not copies of another designer's layouts or assets.
 
 ### Shared component candidates
 ArchiveHeader, YearSelector, SectionIntro, ArtifactCard, DateLabel, CollectionFilter, DetailPanel, ViewToggle, EmptyState, SourceNote. Share focus and navigation behavior; keep artifact renderers specialized.
@@ -236,7 +237,21 @@ ArchiveHeader, YearSelector, SectionIntro, ArtifactCard, DateLabel, CollectionFi
 
 ## 9. Technical direction for this repository
 
-Repository review confirms Astro 5, React 19 integration, Cloudflare R2 photo serving, a photo import script and existing build/cache and walk-map scripts. Reuse existing architecture and public asset pipeline instead of introducing another framework or data store by default. Current individual page modules, source adapters, existing privacy controls and URL shapes still need a detailed audit.
+The site is Astro 5 with the React 19 integration, deployed on Cloudflare Pages, with photos served from Cloudflare R2. Reuse this architecture instead of introducing another framework or data store.
+
+What already exists:
+
+- **Routes.** `/listening`, `/movies`, `/places` and `/activities`, each with an index for the current year and a `/{year}` page, rendered by `ListeningYear`, `MoviesYear`, `PlacesYear` and `ActivitiesYear` in `src/components/`.
+- **Data.** Every collection is read at build time from the Rewind API (`rewind.dinakartumu.com`) through `src/lib/rewind.ts`. `rewindFetch` is the only network call; shaper functions narrow each response to the fields a page renders. Closed years are cached in `rewind-cache/` (`src/lib/build-cache.ts`, `npm run cache:warm`). There are no other source adapters to write.
+- **Current presentation.** Stacked monthly charts, sparklines, top lists and recent-item lists, which is the dashboard pattern this proposal wants to move away from.
+- **Routes as shapes.** `src/lib/polyline.ts` already decodes activity polylines into SVG paths, and the activities list shows a small route thumbnail per GPS activity. The movement gallery in section 6 extends this; it does not start from nothing.
+- **Walk maps.** `npm run build-walk-maps` (`src/lib/walk-map.ts`) projects and simplifies routes for a photoset and commits the result to `src/data/walk-maps/`. Its projection and simplification code is reusable for the route gallery and annual poster.
+
+What is still unknown:
+
+- Whether the Rewind API exposes listening at per-day or per-play granularity. The pages use yearly rollups, trends and top lists today; the fingerprints in section 3 need daily counts at minimum.
+- Whether route geometry served by Rewind is already trimmed around sensitive endpoints, or whether trimming has to happen in this repository before any thumbnail is generated.
+- Whether check-ins carry enough city and venue detail for city chapters, and which ones are safe to publish.
 
 Proposed flow:
 
@@ -265,11 +280,11 @@ type ArchiveEvent = {
 The example types are conceptual, not compilable until the kind-specific media and attributes contracts are defined. Keep source IDs, private coordinates, raw provider responses, credentials, visibility flags and sync metadata in internal records. Public events must be generated via kind-specific allowlists, not by hiding fields in CSS or filtering only after hydration. Preserve event IDs and repeat plays/rewatches; deduplicate only confidently matching cross-source records.
 
 ### Implementation approach
-- Audit current route tree, global styles, data adapters, cache scripts, photo manifests and current assets. Record a URL compatibility matrix.
+- Settle the three unknowns above against the Rewind API before designing the artifacts that depend on them. No existing URL changes, so no compatibility matrix is needed unless a rename is later proposed.
 - Keep existing Astro rendering conventions. Render default overview and list states as static markup; use React islands or small native scripts only for rich interactions that need them.
 - Precompute fingerprints, simplified safe SVG routes, city/year/day indexes and optional aggregates. Cache expensive artifacts with explicit invalidation.
 - Use existing photo delivery and responsive images; check whether all assets are appropriate for the public archive. Lazy-load maps, images and heavy detail views; paginate or progressively render long histories.
-- No new service, integration, dependencies or infrastructure is approved by this proposal.
+- No new service, integration, dependencies or infrastructure is approved by this proposal. The web fonts in section 8 would be the first exception and need a separate decision, including whether they are self-hosted.
 - Confirm provider terms, map attribution, rights, source failures and manual curation. Avoid publishing raw source dumps or credentials.
 
 ### Verification
@@ -290,7 +305,7 @@ The example types are conceptual, not compilable until the kind-specific media a
 | 5. Experiments | Record-spine shelves, director journeys, postcards, replay, printable posters, cabinet navigation | Retain only experiments that improve discovery |
 
 ### First-release checklist
-- [ ] Audit existing pages, URLs and source availability before changing production UI.
+- [ ] Confirm Rewind API granularity for listening days and route geometry before changing production UI.
 - [ ] Approve visual tokens and one representative prototype per collection.
 - [ ] Preserve existing route behavior or document redirects.
 - [ ] Establish public-data policies and implement/test the allowlist before artifact generation.
@@ -305,7 +320,7 @@ The example types are conceptual, not compilable until the kind-specific media a
 
 ## 11. Open decisions
 
-1. Which historical sources and records are actually available in the repository, at what granularity?
+1. At what granularity does the Rewind API expose listening history and route geometry? (The sources themselves are known; see section 9.)
 2. Which records, media and route segments may be published, at what delay and precision?
 3. Which current URLs, layout elements and photo infrastructure must be retained?
 4. Which stills, album art, fonts and map sources are licensed for the intended use?
