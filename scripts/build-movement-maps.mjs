@@ -37,7 +37,7 @@ import 'dotenv/config';
 import { decodePolyline } from '../src/lib/walk-map.ts';
 import {
   cityBox,
-  clusterByDistance,
+  clusterPlaces,
   fallbackPlaceName,
   findAnchors,
   geoRoute,
@@ -59,6 +59,31 @@ const GEO_DIR = 'public/movement';
 const MIN_ROUTES = 1;
 const MIN_MILES = 1;
 const MAX_MAPS = 12;
+// Walks that start this close share a place. 6 km keeps Berkeley and San
+// Francisco apart, and Mill Valley apart from a Sausalito walk Strava files
+// under Chinatown.
+const PLACE_REACH_KM = 6;
+
+// Strava files some walks under a neighbourhood or suburb rather than the city.
+// Treat these as the city, both for grouping and for the name a group gets.
+const CITY_ALIASES = {
+  Chinatown: 'San Francisco',
+  'Mission District': 'San Francisco',
+  'Noe Valley': 'San Francisco',
+  Parkside: 'San Francisco',
+  "Hell's Kitchen": 'New York',
+  'East Village': 'New York',
+  Kotivakkam: 'Chennai',
+  Palavakkam: 'Chennai',
+  Chetput: 'Chennai',
+  'Electronic City Phase I': 'Bengaluru',
+  Yelahanka: 'Bengaluru',
+  'North Guwāhāti': 'Guwahati',
+  Mapusa: 'Goa',
+  Calangute: 'Goa',
+  Panjim: 'Goa',
+};
+const cityOfActivity = (a) => (a.city ? CITY_ALIASES[a.city] ?? a.city : null);
 
 const { values: opts, positionals } = parseArgs({
   allowPositionals: true,
@@ -140,13 +165,13 @@ for (const year of allYears) {
   for (const r of ofYear) tiles[r.id] = tilePath(r.segments);
 
   const visible = ofYear.filter((r) => r.segments.length > 0);
-  const clusters = clusterByDistance(visible.map((r) => ({ at: r.segments[0][0], route: r })))
+  const clusters = clusterPlaces(visible.map((r) => ({ at: r.segments[0][0], label: cityOfActivity(r.activity), route: r })), PLACE_REACH_KM)
     .map((members) => {
       const routes = members.map((m) => m.route);
       return {
         routes,
         miles: routes.reduce((sum, r) => sum + (r.activity.distance_mi || 0), 0),
-        title: placeName(routes.map((r) => ({ city: r.activity.city ?? null, state: r.activity.state ?? null }))),
+        title: placeName(routes.map((r) => ({ city: cityOfActivity(r.activity), state: r.activity.state ?? null }))),
       };
     })
     .filter((c) => c.routes.length >= MIN_ROUTES && c.miles >= MIN_MILES)
@@ -165,7 +190,7 @@ for (const year of allYears) {
     // later, smaller one is named for its cities instead.
     let title = cluster.title;
     if (usedTitles.has(title)) {
-      title = fallbackPlaceName(cluster.routes.map((r) => ({ city: r.activity.city ?? null })), title);
+      title = fallbackPlaceName(cluster.routes.map((r) => ({ city: cityOfActivity(r.activity) })), title);
     }
     usedTitles.add(title);
     const base = slugify(title) || 'elsewhere';

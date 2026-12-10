@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   cityBox,
-  clusterByDistance,
+  clusterPlaces,
   distanceKm,
   fallbackPlaceName,
   findAnchors,
@@ -94,15 +94,43 @@ describe('trimRoute', () => {
   });
 });
 
-describe('clusterByDistance', () => {
-  it('groups nearby starts and separates distant ones', () => {
+describe('clusterPlaces', () => {
+  const names = (clusters: { n: string }[][]) => clusters.map((c) => c.map((i) => i.n));
+  const berkeley: LatLng = [37.87, -122.27];
+  const sf: LatLng = [37.79, -122.41];
+
+  it('keeps cities across the bay apart', () => {
     const items = [
-      { at: [12.97, 77.59] as LatLng, n: 'blr-1' },
-      { at: [32.22, 76.32] as LatLng, n: 'dharamshala' },
-      { at: [13.02, 77.63] as LatLng, n: 'blr-2' },
+      { at: berkeley, label: 'Berkeley', n: 'berkeley' },
+      { at: sf, label: 'San Francisco', n: 'sf' },
     ];
-    const clusters = clusterByDistance(items);
-    expect(clusters.map((c) => c.map((i) => i.n))).toEqual([['blr-1', 'blr-2'], ['dharamshala']]);
+    expect(names(clusterPlaces(items))).toEqual([['berkeley'], ['sf']]);
+  });
+
+  it('joins walks Strava files under the same city, however far apart', () => {
+    const items = [
+      { at: [12.84, 77.66] as LatLng, label: 'Bengaluru', n: 'south' },
+      { at: [13.1, 77.59] as LatLng, label: 'Bengaluru', n: 'north' },
+    ];
+    expect(names(clusterPlaces(items))).toEqual([['south', 'north']]);
+  });
+
+  it('joins nearby walks with different labels, through chains', () => {
+    const items = [
+      { at: [37.87, -122.27] as LatLng, label: 'Berkeley', n: 'a' },
+      { at: [37.89, -122.3] as LatLng, label: 'Albany', n: 'b' },
+      { at: [37.92, -122.33] as LatLng, label: null, n: 'c' },
+      { at: [32.22, 76.32] as LatLng, label: null, n: 'far' },
+    ];
+    expect(names(clusterPlaces(items))).toEqual([['a', 'b', 'c'], ['far']]);
+  });
+
+  it('keeps every unlabelled walk that is far from the rest on its own', () => {
+    const items = [
+      { at: berkeley, label: null, n: 'x' },
+      { at: [40.71, -74.0] as LatLng, label: null, n: 'y' },
+    ];
+    expect(names(clusterPlaces(items))).toEqual([['x'], ['y']]);
   });
 });
 
