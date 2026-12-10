@@ -111,20 +111,43 @@ export interface Located {
   at: LatLng;
 }
 
+export interface Placed extends Located {
+  /** The city Strava files the activity under, when it has one. */
+  label: string | null;
+}
+
 /**
- * Group items into cities by distance alone: each joins the first cluster
- * whose founding point is within `km`, else founds its own. Strava's city
- * label is too fine for this — one stay in Chennai is filed under three
- * neighbourhoods — so the label is only used afterwards, to name the cluster.
+ * Group items into places: two items share a place when Strava files them
+ * under the same city, or when they start within `km` of each other, and
+ * that runs on through chains (single linkage). The label keeps a sprawling
+ * city such as Bengaluru together however far apart its walks are; the
+ * distance gathers a city Strava files under its neighbourhoods (Chinatown,
+ * Mission District, Noe Valley) without reaching across the bay from
+ * Berkeley to San Francisco, as a 30 km radius did.
  */
-export function clusterByDistance<T extends Located>(items: T[], km = 30): T[][] {
-  const clusters: { origin: LatLng; members: T[] }[] = [];
-  for (const item of items) {
-    const home = clusters.find((c) => distanceKm(c.origin, item.at) <= km);
-    if (home) home.members.push(item);
-    else clusters.push({ origin: item.at, members: [item] });
-  }
-  return clusters.map((c) => c.members);
+export function clusterPlaces<T extends Placed>(items: T[], km = 8): T[][] {
+  const parent = items.map((_, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  const join = (a: number, b: number) => {
+    const ra = find(a), rb = find(b);
+    if (ra !== rb) parent[Math.max(ra, rb)] = Math.min(ra, rb);
+  };
+  const byLabel = new Map<string, number>();
+  items.forEach((item, i) => {
+    if (!item.label) return;
+    const first = byLabel.get(item.label);
+    if (first === undefined) byLabel.set(item.label, i);
+    else join(first, i);
+  });
+  for (let i = 0; i < items.length; i++)
+    for (let j = i + 1; j < items.length; j++)
+      if (find(i) !== find(j) && distanceKm(items[i].at, items[j].at) <= km) join(i, j);
+  const groups = new Map<number, T[]>();
+  items.forEach((item, i) => {
+    const root = find(i);
+    groups.set(root, [...(groups.get(root) ?? []), item]);
+  });
+  return [...groups.values()];
 }
 
 /**
