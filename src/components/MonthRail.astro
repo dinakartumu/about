@@ -1,9 +1,9 @@
 ---
 /**
  * Twelve-month rail: one button per month with a bar for that month's count.
- * It is the archive pages' month navigation, replacing the stacked chart.
+ * It is the log pages' month navigation.
  *
- * Coordination is the same contract the chart used: a click dispatches raw
+ * Coordination: a click dispatches raw
  * `chart:selectMonth`; MonthYearHeader resolves it (toggling off on a second
  * click) and dispatches `chart:setMonth`, which this rail listens to in order
  * to mark the active month.
@@ -92,7 +92,7 @@ const peak = Math.max(1, ...counts);
   }
   .month:not(:disabled):hover { color: var(--heading); }
   .month:not(:disabled):hover .bar { opacity: 0.9; }
-  .month[aria-pressed='true'] { color: var(--accent); }
+  .month[aria-pressed='true'] { color: var(--accent-text); }
   .month[aria-pressed='true'] .bar { opacity: 1; }
   .has-selection .month[aria-pressed='false'] .bar { opacity: 0.2; }
 

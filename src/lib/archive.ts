@@ -51,12 +51,20 @@ function hexToHsl(hex: string): [number, number, number] | null {
  * Pull an artwork colour into a band that reads on both the dark and the light
  * theme: lightness clamped to 42–62%, saturation to 30–70%. Artwork dominants
  * are often near-black or washed out, which would vanish on one theme or the
- * other. Anything unparseable falls back to a hue hashed from `seed`.
+ * other. Anything unparseable, or with no colour to speak of (greys, and the
+ * near-black placeholder used when no colour was extracted), falls back to a
+ * hue hashed from `seed`.
  */
 export function tuneColor(hex: string | null | undefined, seed: string): string {
   const hsl = hex ? hexToHsl(hex) : null;
   if (!hsl) return `hsl(${hashHue(seed)} 45% 52%)`;
   const [h, s, l] = hsl;
+  // A grey has no hue of its own: forcing saturation onto it would paint every
+  // black, white and grey artwork the same red (hue 0). Hash one from the seed.
+  // Judged by chroma, not HSL saturation, which reads high for a near-black
+  // with the faintest tint.
+  const chroma = (s / 100) * (1 - Math.abs((2 * l) / 100 - 1));
+  if (chroma < 0.06) return `hsl(${hashHue(seed)} 45% 52%)`;
   const sat = Math.min(70, Math.max(30, s));
   const light = Math.min(62, Math.max(42, l));
   return `hsl(${Math.round(h)} ${Math.round(sat)}% ${Math.round(light)}%)`;
@@ -254,3 +262,51 @@ export const ARCHIVE_SECTIONS = [
 /** True for /log and every page under a section. */
 export const inArchive = (pathname: string) =>
   pathname.startsWith('/log') || ARCHIVE_SECTIONS.some((s) => pathname.startsWith(s.href));
+
+/**
+ * One list out of a year's top list and its months' top lists. The year list
+ * is short (ten entries), so the months reach places it leaves out: an entry
+ * takes the larger of its year figure and the sum of its monthly ones.
+ * `normalise` folds aliases before `keyOf` groups them. Counts are a floor,
+ * not a total — an entry that never made a month's list is still missing.
+ * Sorted by count, largest first.
+ */
+export function mergeTopLists<T extends { count: number }>(
+  yearList: T[],
+  monthLists: T[][],
+  keyOf: (item: T) => string,
+  normalise: (item: T) => T = (item) => item
+): T[] {
+  const tally = (lists: T[][]) => {
+    const sums = new Map<string, T>();
+    for (const list of lists) {
+      for (const raw of list) {
+        const item = normalise(raw);
+        const key = keyOf(item);
+        const seen = sums.get(key);
+        sums.set(key, seen ? { ...seen, count: seen.count + item.count } : { ...item });
+      }
+    }
+    return sums;
+  };
+  const sums = tally(monthLists);
+  for (const [key, item] of tally([yearList])) {
+    const seen = sums.get(key);
+    if (!seen || item.count > seen.count) sums.set(key, item);
+  }
+  return [...sums.values()].sort((x, y) => y.count - x.count);
+}
+
+/**
+ * An id fragment for a place name: "São Paulo" → "sao-paulo". A name with no
+ * Latin letters at all would come out empty, so it falls back to `fallback`.
+ */
+export function placeSlug(name: string, fallback: string): string {
+  const slug = name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  return slug || fallback;
+}

@@ -4,12 +4,12 @@ import ArchiveKicker from './ArchiveKicker.astro';
  * Shared header for the domain year pages (movies, places, activities): a
  * title plus an inline "N <noun> in [year ▾] showing [month ▾]" summary, mirror
  * of the listening header. The year select navigates; the month select and the
- * stacked chart drive one shared selection.
+ * month rail (MonthRail) drive one shared selection.
  *
- * Coordination: the chart dispatches raw `chart:selectMonth` on a bar click;
+ * Coordination: the rail dispatches raw `chart:selectMonth` on a bar click;
  * this header owns the selected-month state (toggling off on re-click), updates
  * the headline count from `countByMonth`, and dispatches the resolved
- * `chart:setMonth` that the chart (dimming) and the page (item filtering) both
+ * `chart:setMonth` that the rail (marking) and the page (item filtering) both
  * listen to.
  */
 interface Props {

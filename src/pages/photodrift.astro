@@ -85,7 +85,7 @@ const privacy = [
         <h1>
           <img
             src="/projects/logos/photodrift.png"
-            alt="PhotoDrift app icon: a stack of photo cards on a dark rounded square"
+            alt=""
             width="44"
             height="44"
             class="icon"
@@ -184,7 +184,7 @@ const privacy = [
   .tagline {
     margin: 0 0 0.75rem;
     font-size: 1.15rem;
-    color: var(--accent);
+    color: var(--accent-text);
   }
   .lede { margin: 0 0 1.5rem; }
 
@@ -201,10 +201,11 @@ const privacy = [
     /* No transition on colour: these resolve from theme variables, and transitioning them
        leaves the button stuck on the previous theme's values when the toggle flips. */
   }
-  .button:hover { border-color: var(--accent); color: var(--accent); }
+  .button:hover { border-color: var(--accent); color: var(--accent-text); }
   .button.primary {
-    background: var(--accent);
-    border-color: var(--accent);
+    /* The text shade: the label on it is the page background colour. */
+    background: var(--accent-text);
+    border-color: var(--accent-text);
     color: var(--bg);
   }
   .button.primary:hover { opacity: 0.88; color: var(--bg); }
@@ -238,7 +239,7 @@ const privacy = [
     font-family: var(--mono);
     font-size: 0.7rem;
     letter-spacing: 0.1em;
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .features {

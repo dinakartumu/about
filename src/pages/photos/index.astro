@@ -8,6 +8,10 @@ import { getCollection } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
 import { photoUrl } from '../../lib/images';
 import { yearLabel } from '../../lib/photoset';
+import { indexDescription, indexJsonLd } from '../../lib/photo-seo';
+
+const collection = (await getCollection('photosets')).map((s) => s.data);
+const url = (path: string) => new URL(path, Astro.site).href;
 
 const sets = (await getCollection('photosets'))
   .sort((a, b) => b.data.date.localeCompare(a.data.date))
@@ -35,7 +39,13 @@ const coverSrcset = (id: string) =>
     (w) => `${photoUrl(id, { width: w, height: Math.round(w / 2), fit: 'cover' })} ${w}w`
   ).join(', ');
 ---
-<Layout title="Photos · Dinakar Tumu" description="Photosets by Dinakar Tumu." image={ogImage}>
+<Layout
+  title="Photos · Dinakar Tumu"
+  description={indexDescription(collection)}
+  image={ogImage}
+  jsonLd={indexJsonLd(collection, url)}
+  markdown="/photos.md"
+>
   <section class="container">
     <h1>Photos</h1>
     <p class="summary muted">
@@ -101,7 +111,7 @@ const coverSrcset = (id: string) =>
     letter-spacing: -0.01em;
     color: var(--heading);
   }
-  .set:hover .title { color: var(--accent); }
+  .set:hover .title { color: var(--accent-text); }
   .meta {
     font-family: var(--mono);
     font-size: 0.68rem;

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cityBox,
   clusterByDistance,
   distanceKm,
+  fallbackPlaceName,
   findAnchors,
   focusBounds,
-  cityBox,
   geoRoute,
   placeName,
   tilePath,
@@ -197,5 +198,23 @@ describe('tilePath', () => {
 
   it('returns null when the route is gone', () => {
     expect(tilePath([])).toBeNull();
+  });
+});
+
+describe('fallbackPlaceName', () => {
+  it('names a cluster by its two commonest cities', () => {
+    const labels = [{ city: 'Palo Alto' }, { city: 'Los Gatos' }, { city: null }];
+    expect(fallbackPlaceName(labels, 'California')).toBe('Los Gatos & Palo Alto');
+  });
+  it('keeps the taken name when no route has a city', () => {
+    expect(fallbackPlaceName([{ city: null }], 'California')).toBe('California');
+  });
+});
+
+describe('cityBox at full share', () => {
+  it('includes an extreme that falls between sampled points', () => {
+    // 100 points on a line, with one excursion north at index 50.
+    const route: [number, number][] = Array.from({ length: 100 }, (_, i) => [i === 50 ? 5 : 0, i / 100]);
+    expect(cityBox([[route]], 1)).toEqual([0, 0, 0.99, 5]);
   });
 });

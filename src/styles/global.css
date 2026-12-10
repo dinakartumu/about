@@ -4,6 +4,10 @@
   --text: #d4d4d8;
   --muted: #8a8a93;
   --accent: #cb7e33;
+  /* The accent as a text colour. On the dark theme it is the accent itself; on
+     the light one the accent is too pale for small type (3:1), so text gets a
+     deeper shade of it (5:1). Icons, rules and fills keep --accent. */
+  --accent-text: var(--accent);
   --heading: #fff;
   --content-width: 72rem;
   /* Archive pages: hairlines, a raised paper surface, and two system type
@@ -23,6 +27,7 @@
   --text: #27272a;
   --muted: #62626b;
   --accent: #cb7e33;
+  --accent-text: #a05a1a;
   --heading: #18181b;
   --rule: #d8d8dc;
   --paper: #f3efe6;
@@ -42,7 +47,7 @@ body {
 }
 
 a { color: var(--text); text-decoration: none; }
-a:hover { color: var(--accent); }
+a:hover { color: var(--accent-text); }
 
 /* Every heading is set in the archive serif, at regular weight. */
 h1, h2, h3 {
@@ -77,7 +82,7 @@ img { display: block; max-width: 100%; height: auto; }
   color: var(--muted);
   margin: 0;
 }
-.kicker b { color: var(--accent); font-weight: 500; }
+.kicker b { color: var(--accent-text); font-weight: 500; }
 
 main h1.display,
 .display {
@@ -113,3 +118,6 @@ main h1.display,
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
+
+/* `hidden` must win over any component rule that sets `display`. */
+[hidden] { display: none !important; }

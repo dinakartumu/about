@@ -3,7 +3,10 @@ import {
   annularSector,
   cityChapters,
   hashHue,
+  inArchive,
   recordMonths,
+  mergeTopLists,
+  placeSlug,
   spineWidths,
   stampTilt,
   tuneColor,
@@ -17,12 +20,16 @@ describe('colour', () => {
     expect(hashHue('a')).not.toBe(hashHue('b'));
   });
 
-  it('lifts a near-black artwork colour into the readable band', () => {
-    expect(tuneColor('#020101', 'x')).toBe('hsl(0 33% 42%)');
+  it('lifts a dark artwork colour into the readable band', () => {
+    expect(tuneColor('#3a0a0a', 'x')).toBe('hsl(0 70% 42%)');
   });
 
-  it('pulls a near-white colour down', () => {
-    expect(tuneColor('#fdfdfd', 'x')).toBe('hsl(0 30% 62%)');
+  it('gives a grey, black or white artwork a hue from its seed, not red', () => {
+    const expected = `hsl(${hashHue('Kaithi')} 45% 52%)`;
+    for (const grey of ['#000000', '#020101', '#1a1a1a', '#808080', '#fdfdfd']) {
+      expect(tuneColor(grey, 'Kaithi')).toBe(expected);
+    }
+    expect(tuneColor('#1a1a1a', 'Kaithi')).not.toBe(tuneColor('#1a1a1a', 'Vikram'));
   });
 
   it('leaves a mid colour roughly alone', () => {
@@ -118,5 +125,56 @@ describe('places', () => {
   it('tilts a stamp the same way every build', () => {
     expect(stampTilt('Varanasi')).toBe(stampTilt('Varanasi'));
     expect(Math.abs(stampTilt('Varanasi'))).toBeLessThanOrEqual(7);
+  });
+});
+
+describe('mergeTopLists', () => {
+  const key = (c: { name: string }) => c.name;
+
+  it('sums the months and reaches entries the year list left out', () => {
+    const year = [{ name: 'Bengaluru', count: 40 }];
+    const months = [
+      [{ name: 'Bengaluru', count: 10 }, { name: 'Goa', count: 3 }],
+      [{ name: 'Goa', count: 2 }],
+    ];
+    expect(mergeTopLists(year, months, key)).toEqual([
+      { name: 'Bengaluru', count: 40 },
+      { name: 'Goa', count: 5 },
+    ]);
+  });
+
+  it('takes the month sum when it is larger than the year figure', () => {
+    const merged = mergeTopLists([{ name: 'Goa', count: 2 }], [[{ name: 'Goa', count: 3 }], [{ name: 'Goa', count: 4 }]], key);
+    expect(merged).toEqual([{ name: 'Goa', count: 7 }]);
+  });
+
+  it('folds aliases together before counting', () => {
+    const fold = (c: { name: string; count: number }) => ({ ...c, name: c.name === 'Bangalore' ? 'Bengaluru' : c.name });
+    const merged = mergeTopLists(
+      [{ name: 'Bangalore', count: 5 }, { name: 'Bengaluru', count: 6 }],
+      [[{ name: 'Bangalore', count: 1 }]],
+      key,
+      fold
+    );
+    expect(merged).toEqual([{ name: 'Bengaluru', count: 11 }]);
+  });
+});
+
+describe('placeSlug', () => {
+  it('strips accents and punctuation', () => {
+    expect(placeSlug('São Paulo', 'city-1')).toBe('sao-paulo');
+    expect(placeSlug("St. John's", 'city-1')).toBe('st-john-s');
+  });
+  it('falls back when nothing Latin is left', () => {
+    expect(placeSlug('バンガロール', 'city-3')).toBe('city-3');
+  });
+});
+
+describe('inArchive', () => {
+  it('covers the log index and its four sections only', () => {
+    for (const path of ['/log', '/log/', '/activities/2024', '/movies', '/listening/2020', '/places']) {
+      expect(inArchive(path)).toBe(true);
+    }
+    for (const path of ['/', '/photos', '/projects/wooter', '/about']) expect(inArchive(path)).toBe(false);
   });
 });

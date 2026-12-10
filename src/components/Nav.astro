@@ -25,8 +25,11 @@ const links = [
   },
 ];
 const current = Astro.url.pathname;
+// PhotoDrift's page lives at /photodrift but belongs under Projects.
 const isCurrent = (href: string) =>
-  href === '/log' ? inArchive(current) : current.startsWith(href);
+  href === '/log'
+    ? inArchive(current)
+    : current.startsWith(href) || (href === '/projects' && current.startsWith('/photodrift'));
 ---
 <header class="container">
   <nav>
@@ -85,7 +88,6 @@ const isCurrent = (href: string) =>
     .name { font-size: 1.15rem; }
     .right { gap: 0.25rem; }
     ul { gap: 0; }
-    ul .icon-link { padding: 0.2rem; }
   }
 
   .icon-link {

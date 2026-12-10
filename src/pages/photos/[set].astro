@@ -4,6 +4,7 @@ import Layout from '../../layouts/Layout.astro';
 import Photo from '../../components/Photo.astro';
 import { photoUrl } from '../../lib/images';
 import { layOutSections } from '../../lib/photo-layout';
+import { setDescription, setJsonLd } from '../../lib/photo-seo';
 import WalkMap from '../../components/WalkMap.astro';
 import PhotoViewer from '../../components/lightbox/PhotoViewer';
 
@@ -36,7 +37,14 @@ const lightboxItems = photos.map((p) => ({
   h: p.height,
 }));
 ---
-<Layout title={`${title} · Photos · Dinakar Tumu`} description={description || `${title} photoset.`} image={ogImage}>
+<Layout
+  title={`${title} · Photos · Dinakar Tumu`}
+  description={setDescription(set.data)}
+  image={ogImage}
+  ogType="article"
+  jsonLd={setJsonLd(set.data, (path) => new URL(path, Astro.site).href)}
+  markdown={`/photos/${set.data.slug}.md`}
+>
   <article class="container">
     <header>
       <h1>{title}</h1>

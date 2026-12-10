@@ -8,58 +8,24 @@
  * another at full width, phone screens side by side.
  */
 import Layout from '../../layouts/Layout.astro';
-import projects from '../../data/projects.json';
-
-interface Shot {
-  src: string;
-  width: number;
-  height: number;
-  caption: string;
-  alt: string;
-}
-interface Group {
-  title?: string;
-  frame: 'web' | 'phone';
-  shots: Shot[];
-}
-interface Project {
-  title: string;
-  blurb: string;
-  year: string;
-  slug: string;
-  kind: string;
-  /** One set of screens… */
-  frame?: 'web' | 'phone';
-  shots?: Shot[];
-  /** …or several, each under its own label (a website and an app, say). */
-  groups?: Group[];
-  logo?: string;
-  /** Where the code or the thing itself still lives, when it does. */
-  links?: { href: string; label?: string }[];
-  /** How it came about, a paragraph per entry. */
-  story?: string[];
-}
+import { groupsOf, hostOf, projects, type Project } from '../../lib/projects';
 
 export function getStaticPaths() {
-  return (projects as Partial<Project>[])
-    .filter((p): p is Project => typeof p.slug === 'string')
+  return projects
+    .filter((p) => p.slug)
     .map((p) => ({ params: { slug: p.slug }, props: { project: p } }));
 }
 
 const { project } = Astro.props as { project: Project };
-const hostOf = (href: string) => new URL(href).hostname.replace(/^www\./, '');
-const groups: Group[] =
-  project.groups ?? [{ frame: project.frame ?? 'web', shots: project.shots ?? [] }];
-const cover = groups[0].shots[0];
-const ogImage = new URL(cover.src, Astro.site).href;
+const groups = groupsOf(project);
+// The link preview shows the first desktop screenshot; a phone screen is too
+// tall for the wide card, so those pages fall back to the site's default.
+const cover = groups.find((g) => g.frame === 'web')?.shots[0];
+const preview = cover
+  ? { image: new URL(cover.src, Astro.site).href, imageWidth: cover.width, imageHeight: cover.height }
+  : {};
 ---
-<Layout
-  title={`${project.title} · Dinakar Tumu`}
-  description={project.blurb}
-  image={ogImage}
-  imageWidth={cover.width}
-  imageHeight={cover.height}
->
+<Layout title={`${project.title} · Dinakar Tumu`} description={project.blurb} {...preview}>
   <section class="container">
     <p class="kicker"><a href="/projects">Projects</a> / <b>{project.title}</b></p>
     <h1>
@@ -123,7 +89,7 @@ const ogImage = new URL(cover.src, Astro.site).href;
     text-transform: uppercase;
     color: var(--muted);
   }
-  .meta a { color: var(--accent); }
+  .meta a { color: var(--accent-text); }
   .blurb { max-width: 40rem; margin: 1rem 0 0; font-size: 1.15rem; }
   .story { max-width: 40rem; margin-top: 1rem; }
   .story p { margin: 0 0 0.8rem; }
@@ -159,7 +125,7 @@ const ogImage = new URL(cover.src, Astro.site).href;
     text-transform: uppercase;
     color: var(--muted);
   }
-  .no { color: var(--accent); margin-right: 0.4rem; }
+  .no { color: var(--accent-text); margin-right: 0.4rem; }
 
   @media (max-width: 48rem) {
     .shots.phone { grid-template-columns: repeat(2, minmax(0, 1fr)); }

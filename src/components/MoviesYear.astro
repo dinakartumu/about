@@ -89,8 +89,12 @@ const shows: WatchedShow[] = shapeShows(
   await rewindFetch(`/v1/watching/watched-shows?${yearQuery}&limit=24`)
 );
 
-const linkAttrs = (link: string | null) =>
-  link ? { href: link, target: '_blank', rel: 'noopener' } : {};
+// Always a new tab: the script later fills in `href` for films picked after load.
+const linkAttrs = (link: string | null) => ({
+  ...(link ? { href: link } : {}),
+  target: '_blank',
+  rel: 'noopener',
+});
 
 // Screenings arrive newest first; number them in the order they happened.
 const screenings = watches.map((w, i) => ({
@@ -201,7 +205,7 @@ const island = JSON.stringify(
         </section>
 
         <section class="container">
-          <article class="marquee" style={`--tint:${featured.image?.dominantColor ?? 'transparent'}`} aria-live="polite">
+          <article class="marquee" style={`--tint:${featured.image?.dominantColor ?? 'transparent'}`}>
             <div class="poster-wrap">
               {featured.image ? (
                 <img class="poster" src={featured.image.url} alt="" width="240" height="360" decoding="async" />
@@ -214,14 +218,14 @@ const island = JSON.stringify(
                 Screening No. <b data-f="no">{pad(featured.no)}</b> · <span data-f="date">{featured.shortDate}</span>
                 <span class="stamp" data-f="rewatch" hidden={!featured.rewatch}>Rewatch</span>
               </p>
-              <h2 class="film" data-f="title">{featured.title}</h2>
+              <h2 class="film" data-f="title" aria-live="polite">{featured.title}</h2>
               <p class="credits" data-f="credits">
                 {[featured.year, featured.director, featured.runtime].filter(Boolean).join(' · ')}
               </p>
               <p class="tagline" data-f="tagline" hidden={!featured.tagline}>{featured.tagline}</p>
               <p class="genres muted" data-f="genres">{featured.genres.join(' / ')}</p>
               <p class="verdict">
-                <span class="stars" data-f="stars" aria-label={featured.rating != null ? `Rated ${featured.rating} out of 5` : undefined}>
+                <span class="stars" data-f="stars" role="img" aria-label={featured.rating != null ? `Rated ${featured.rating} out of 5` : undefined}>
                   {featured.stars}
                 </span>
                 <span class="swatches" data-f="swatches" aria-hidden="true">
@@ -286,7 +290,11 @@ const island = JSON.stringify(
                   class="ticket"
                   style={`--edge:${w.edge}`}
                   aria-pressed={i === 0 ? 'true' : 'false'}
-                  aria-label={`${w.title}, screening ${w.no}, ${w.shortDate}. Show on the marquee`}
+                  aria-label={[
+                    `${w.title}, screening ${w.no}, ${w.shortDate}`,
+                    w.rating != null ? `rated ${w.rating} out of 5` : null,
+                    w.rewatch ? 'rewatch' : null,
+                  ].filter(Boolean).join(', ') + '. Show on the marquee'}
                 >
                   <span class="stub">
                     <span class="mon">{w.shortDate.split(' ')[0]}</span>
@@ -431,10 +439,11 @@ const island = JSON.stringify(
     gap: 0.6rem 1.25rem;
     margin: 1.4rem 0 0;
   }
-  .stars { color: var(--accent); letter-spacing: 0.12em; }
+  .stars { color: var(--accent-text); letter-spacing: 0.12em; }
   .verdict .stars { font-size: 1.3rem; }
   .swatches { display: inline-flex; gap: 0.25rem; }
-  .swatches i {
+  /* :global — the script swaps in chips that carry no scope attribute. */
+  .swatches :global(i) {
     display: block;
     width: 1.5rem;
     height: 1.5rem;
@@ -445,7 +454,7 @@ const island = JSON.stringify(
     font-size: 0.7rem;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--accent);
+    color: var(--accent-text);
   }
   .stamp {
     display: inline-block;
@@ -455,7 +464,7 @@ const island = JSON.stringify(
     font-size: 0.62rem;
     letter-spacing: 0.14em;
     text-transform: uppercase;
-    color: var(--accent);
+    color: var(--accent-text);
     border: 1px solid var(--accent);
     transform: rotate(-3deg);
   }
@@ -651,7 +660,7 @@ const island = JSON.stringify(
     padding: 0.75rem 0;
     border-bottom: 1px solid var(--rule);
   }
-  a.serial[href]:hover .title { color: var(--accent); }
+  a.serial[href]:hover .title { color: var(--accent-text); }
   .reel {
     height: 3px;
     background: var(--rule);
@@ -721,6 +730,7 @@ const island = JSON.stringify(
       if (poster) {
         poster.hidden = !s.poster;
         if (s.poster) poster.src = s.poster;
+        else poster.removeAttribute('src');
       }
       const set = (name: string, text: string | null) => {
         const el = field(name);

@@ -5,27 +5,13 @@
  * its own page here (/projects/<slug>, with screenshots) or another site.
  */
 import Layout from '../../layouts/Layout.astro';
-import projects from '../../data/projects.json';
+import { hostOf, projects } from '../../lib/projects';
 
-interface Project {
-  title: string;
-  blurb: string;
-  year: string;
-  href?: string;
-  /** The project's own mark; one without gets a tile with its initial. */
-  logo?: string;
-  /** Set for a project with its own page here, at /projects/<slug>. */
-  slug?: string;
-}
 // A project with its own page links there; the others go where `href` says.
-const list = (projects as Project[]).map((p) => ({
+const list = projects.map((p) => ({
   ...p,
   href: p.slug ? `/projects/${p.slug}` : p.href,
 }));
-
-/** Where a link leads: "pageloop.ai" for another site, nothing for a page here. */
-const hostOf = (href: string) =>
-  href.startsWith('/') ? null : new URL(href).hostname.replace(/^www\./, '');
 ---
 <Layout title="Projects · Dinakar Tumu">
   <section class="container">
@@ -99,7 +85,7 @@ const hostOf = (href: string) =>
     color: var(--heading);
   }
   a.project:hover .title,
-  a.project:hover .where { color: var(--accent); }
+  a.project:hover .where { color: var(--accent-text); }
   .blurb { max-width: 38rem; }
   .where {
     font-family: var(--mono);
@@ -112,8 +98,11 @@ const hostOf = (href: string) =>
   .span { margin-right: 1.25rem; }
 
   @media (max-width: 48rem) {
-    .project { grid-template-columns: 44px minmax(0, 1fr) auto; }
-    .blurb { grid-column: 2 / -1; grid-row: 2; }
+    /* Logo beside the name; description, then years and link, under the name. */
+    .project { grid-template-columns: 44px minmax(0, 1fr); }
+    .blurb,
+    .where { grid-column: 2; }
+    .where { white-space: normal; margin-top: 0.2rem; }
   }
   @media (prefers-reduced-motion: reduce) {
     .project { transition: none; }

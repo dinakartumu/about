@@ -377,7 +377,7 @@ const n = (v: number) => v.toLocaleString('en-US');
     dominant-baseline: middle;
     fill: var(--muted);
   }
-  .months text.on { fill: var(--accent); }
+  .months text.on { fill: var(--accent-text); }
   .label { fill: var(--accent); }
   .spindle { fill: var(--bg); }
   .record text[class^='label-'] {
@@ -410,7 +410,7 @@ const n = (v: number) => v.toLocaleString('en-US');
     white-space: nowrap;
   }
   .period {
-    color: var(--accent);
+    color: var(--accent-text);
     letter-spacing: 0.1em;
   }
   .side .section-label { margin-top: 0.5rem; }
@@ -431,7 +431,7 @@ const n = (v: number) => v.toLocaleString('en-US');
     padding: 0.45rem 0;
     min-height: 2.75rem;
   }
-  a.row[href]:hover .name { color: var(--accent); }
+  a.row[href]:hover .name { color: var(--accent-text); }
   .rank {
     flex: 0 0 1.6rem;
     font-family: var(--mono);

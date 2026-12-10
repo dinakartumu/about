@@ -144,6 +144,21 @@ export function placeName(labels: { city: string | null; state: string | null }[
 }
 
 /**
+ * A name for a cluster whose `placeName` is already taken by another cluster
+ * in the same year — two parts of one state, each named for the state. Its two
+ * commonest cities instead: "Los Gatos & Palo Alto".
+ */
+export function fallbackPlaceName(labels: { city: string | null }[], taken: string): string {
+  const tally = new Map<string, number>();
+  for (const { city } of labels) if (city) tally.set(city, (tally.get(city) ?? 0) + 1);
+  const top = [...tally.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 2)
+    .map(([name]) => name);
+  return top.length ? top.join(' & ') : taken;
+}
+
+/**
  * The box holding the central `share` of a set of points on each axis — where
  * the routes are concentrated, with the stragglers left outside. One long ride
  * out of town would otherwise set the view and shrink a year of walks in the
@@ -174,7 +189,8 @@ export function cityBox(routes: LatLng[][][], share = 0.7): LngLatBox | null {
   const VOTES = 24;
   const sample = routes.flatMap((segments) => {
     const pts = segments.flat();
-    if (pts.length <= VOTES) return pts;
+    // "All of them" means every point: a sample would clip the extremes.
+    if (share >= 1 || pts.length <= VOTES) return pts;
     return Array.from({ length: VOTES }, (_, i) => pts[Math.round((i * (pts.length - 1)) / (VOTES - 1))]);
   });
   const b = focusBounds(sample, share);

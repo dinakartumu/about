@@ -2,3 +2,6 @@
   Link: </llms.txt>; rel="describedby"; type="text/markdown"
   Link: </sitemap-index.xml>; rel="sitemap"; type="application/xml"
   Link: </about/>; rel="author"
+
+/*.md
+  Content-Type: text/markdown; charset=utf-8

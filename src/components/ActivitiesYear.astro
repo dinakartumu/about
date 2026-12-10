@@ -246,7 +246,7 @@ const n = (v: number) => v.toLocaleString('en-US');
 
         <div class="stage">
           <div class="frame">
-            <div class="map" id="movement-map" role="application" aria-label={`Map of ${year}'s routes`}></div>
+            <div class="map" id="movement-map" role="region" aria-label={`Map of ${year}'s routes`}></div>
             <p class="map-wait muted">Loading the map…</p>
             <div class="map-tools">
               <button type="button" data-view="reset">Reset</button>
@@ -466,7 +466,7 @@ const n = (v: number) => v.toLocaleString('en-US');
     border-left-color: var(--accent);
     padding-left: 1.2rem;
   }
-  .city[aria-pressed='true'] .city-tally { color: var(--accent); }
+  .city[aria-pressed='true'] .city-tally { color: var(--accent-text); }
 
   /* The basemap is drawn by MapLibre into .map; everything else overlays it. */
   .frame {
@@ -601,7 +601,7 @@ const n = (v: number) => v.toLocaleString('en-US');
     text-decoration-thickness: 1.5px;
     text-underline-offset: 0.2em;
   }
-  .credits a:hover { color: var(--accent); text-decoration-color: var(--accent); }
+  .credits a:hover { color: var(--accent-text); text-decoration-color: var(--accent); }
   .frame :global(.maplibregl-cooperative-gesture-screen) {
     font-family: var(--mono);
     font-size: 0.8rem;
@@ -626,7 +626,7 @@ const n = (v: number) => v.toLocaleString('en-US');
     font-size: 0.7rem;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   /* The colour key sits at the top of the credits panel. */
@@ -889,8 +889,12 @@ const n = (v: number) => v.toLocaleString('en-US');
       (month == null || Number(el.getAttribute('data-month')) === month) &&
       (sport === '' || el.getAttribute('data-sport') === sport);
 
+    /** Set by the map block: drops a picked route the filters have just hidden. */
+    let afterFilter = () => {};
+
     const applyFilters = () => {
       for (const li of items) li.classList.toggle('hidden', !matches(li));
+      afterFilter();
       mapApi?.filter();
 
       // Re-total the off-the-map cards for the month; the sport chip picks one.
@@ -1002,12 +1006,20 @@ const n = (v: number) => v.toLocaleString('en-US');
         nowLink.hidden = !meta?.url;
         if (meta?.url) nowLink.href = meta.url;
         if (id) {
-          setCity(routeCity.get(id) ?? city.slug);
+          // A route in no listed city (too small a cluster) lights none of them.
+          const own = routeCity.get(id);
+          if (own || !routeCity.has(id)) setCity(own ?? city.slug);
+          else for (const b of cityButtons) b.setAttribute('aria-pressed', 'false');
           const box = routeBox.get(id);
           if (box) mapApi?.fit(box, true);
           if (scroll) frame.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
         }
         mapApi?.highlight();
+      };
+
+      afterFilter = () => {
+        const tile = picked ? items.find((li) => li.dataset.id === picked) : null;
+        if (tile?.classList.contains('hidden')) pick(null);
       };
 
       for (const b of cityButtons) {
@@ -1155,13 +1167,23 @@ const n = (v: number) => v.toLocaleString('en-US');
             map.easeTo({ zoom: map.getZoom() + step, duration: reduced ? 0 : 250 });
           },
         };
-        (window as unknown as { __movementMap?: MapLibreMap }).__movementMap = map;
+        // A style that never arrives (or no WebGL) fires `error` and never
+        // `load`; say so rather than leave "Loading the map…" up for good.
+        let loaded = false;
+        map.on('error', () => {
+          if (loaded) return;
+          const wait = atlas.querySelector('.map-wait');
+          if (wait) wait.textContent = 'The map could not be loaded.';
+        });
 
         map.on('load', () => {
           draw();
           mapApi = api;
+          loaded = true;
           api.filter();
           frame.classList.add('ready');
+          // A tile picked while the map was still loading: zoom to it now.
+          if (picked) pick(picked);
         });
         // setStyle wipes sources and layers; put the routes back on the new one.
         map.on('style.load', draw);
@@ -1174,9 +1196,10 @@ const n = (v: number) => v.toLocaleString('en-US');
           const id = e.features?.[0]?.properties?.id as string | undefined;
           if (!id) return;
           map.getCanvas().style.cursor = 'pointer';
-          hovered = id;
-          api.highlight();
-          for (const li of items) li.classList.toggle('lit', li.dataset.id === id);
+          if (hovered !== id) {
+            hovered = id;
+            api.highlight();
+          }
           tip.textContent = data.routes[id]?.label ?? '';
           tip.hidden = false;
           const half = tip.offsetWidth / 2;
@@ -1188,7 +1211,6 @@ const n = (v: number) => v.toLocaleString('en-US');
           map.getCanvas().style.cursor = '';
           hovered = null;
           api.highlight();
-          for (const li of items) li.classList.remove('lit');
           tip.hidden = true;
         });
         map.on('click', (e) => {

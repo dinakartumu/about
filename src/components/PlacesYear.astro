@@ -34,7 +34,14 @@ import {
   type RecentCheckin,
 } from '../lib/rewind';
 import { getCollection } from 'astro:content';
-import { canonicalCity, cityChapters, hashHue, stampTilt } from '../lib/archive';
+import {
+  canonicalCity,
+  cityChapters,
+  hashHue,
+  mergeTopLists,
+  placeSlug,
+  stampTilt,
+} from '../lib/archive';
 import { photoUrl } from '../lib/images';
 import MonthRail from './MonthRail.astro';
 import MonthYearHeader from './MonthYearHeader.astro';
@@ -97,23 +104,26 @@ for (let m = 0; m < 12; m++) {
 // Photosets by the city they belong to, so a chapter can open its pictures.
 const photosets = new Map<string, { slug: string; title: string; cover: string; count: number }>();
 for (const { data } of await getCollection('photosets')) {
-  const names = [data.title, ...(Array.isArray(data.city) ? data.city : data.city ? [data.city] : [])];
-  for (const name of names) {
-    photosets.set(canonicalCity(name).toLowerCase(), {
-      slug: data.slug,
-      title: data.title,
-      cover: data.cover,
-      count: data.photos.length,
-    });
-  }
+  // Only a set named for the city opens from its chapter. The schema's `city`
+  // is a Strava label for finding a set's walks, and several sets can share
+  // one ("Golden Gate" is filed under San Francisco), so it is not used here.
+  const key = canonicalCity(data.title).toLowerCase();
+  if (photosets.has(key)) continue;
+  photosets.set(key, {
+    slug: data.slug,
+    title: data.title,
+    cover: data.cover,
+    count: data.photos.length,
+  });
 }
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 // One panel per period: the whole year first, then each month with check-ins.
 const panelOf = (s: PlacesStats, month: number | null) => {
-  const chapters = cityChapters(s.topCities, s.topVenues).map((c) => ({
+  const chapters = cityChapters(s.topCities, s.topVenues).map((c, i) => ({
     ...c,
+    anchor: `${month ?? 'all'}-${placeSlug(c.name, `city-${i + 1}`)}`,
     venues: c.venues.slice(0, VENUES_PER_CITY),
     hue: hashHue(c.name),
     tilt: stampTilt(c.name),
@@ -129,47 +139,18 @@ const panelOf = (s: PlacesStats, month: number | null) => {
     categories: s.topCategories.map((c) => ({ ...c, share: Math.round((c.count / peak) * 100) })),
   };
 };
-// The year's own top lists stop at ten, which leaves almost every venue in
-// the home city and the travelled ones bare. Each month's lists reach further
-// down, so the year panel is put together from both: a city or venue takes
-// the larger of its year figure and the sum of its monthly ones. A venue that
-// never made a month's list is still missing — counts are a floor, not a total.
-const merged = <T extends { name: string; count: number }>(
-  yearList: T[],
-  monthLists: T[][],
-  keyOf: (item: T) => string,
-  normalise: (item: T) => T
-): T[] => {
-  const sums = new Map<string, T>();
-  for (const list of monthLists) {
-    for (const raw of list) {
-      const item = normalise(raw);
-      const seen = sums.get(keyOf(item));
-      sums.set(keyOf(item), seen ? { ...seen, count: seen.count + item.count } : { ...item });
-    }
-  }
-  const fromYear = new Map<string, T>();
-  for (const raw of yearList) {
-    const item = normalise(raw);
-    const seen = fromYear.get(keyOf(item));
-    fromYear.set(keyOf(item), seen ? { ...seen, count: seen.count + item.count } : { ...item });
-  }
-  for (const [key, item] of fromYear) {
-    const seen = sums.get(key);
-    if (!seen || item.count > seen.count) sums.set(key, item);
-  }
-  return [...sums.values()].sort((x, y) => y.count - x.count);
-};
+// The year's own top lists stop at ten, so the year panel is put together
+// from those and each month's (see mergeTopLists).
 const months = monthStats.filter((s): s is PlacesStats => s !== null);
 const fullYear: PlacesStats | null = stats && {
   ...stats,
-  topCities: merged(
+  topCities: mergeTopLists(
     stats.topCities,
     months.map((s) => s.topCities),
     (c) => c.name,
     (c) => ({ ...c, name: canonicalCity(c.name) })
   ),
-  topVenues: merged(
+  topVenues: mergeTopLists(
     stats.topVenues,
     months.map((s) => s.topVenues),
     (v) => `${v.name}|${v.city ?? ''}`,
@@ -247,6 +228,10 @@ const plural = (v: number, one: string, many: string) => `${n(v)} ${v === 1 ? on
       <MonthRail counts={countByMonth} monthsAvailable={monthsAvailable} noun="check-ins" />
     </section>
 
+    <section class="container" data-empty hidden>
+      <p class="muted">No check-ins that month.</p>
+    </section>
+
     {panels.map((panel) => (
       <div class="panel" data-panel={panel.month ?? 'all'} hidden={panel.month !== null}>
         <section class="container">
@@ -258,7 +243,7 @@ const plural = (v: number, one: string, many: string) => `${n(v)} ${v === 1 ? on
               <li>
                 <a
                   class="stamp"
-                  href={c.venues.length > 0 || c.photoset ? `#${panel.month ?? 'all'}-${c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` : undefined}
+                  href={c.venues.length > 0 || c.photoset ? `#${c.anchor}` : undefined}
                   style={`--hue:${c.hue};--tilt:${c.tilt}deg`}
                 >
                   <span class="stamp-top">Arrived</span>
@@ -279,7 +264,7 @@ const plural = (v: number, one: string, many: string) => `${n(v)} ${v === 1 ? on
             {panel.chapters.filter((c) => c.venues.length > 0 || c.photoset).map((c, i) => (
               <li
                 class="chapter"
-                id={`${panel.month ?? 'all'}-${c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                id={c.anchor}
                 style={`--hue:${c.hue}`}
               >
                 <header>
@@ -396,7 +381,7 @@ const plural = (v: number, one: string, many: string) => `${n(v)} ${v === 1 ? on
   }
   .controls { margin-top: 2.5rem; }
   .panel[hidden] { display: none; }
-  .period { color: var(--accent); letter-spacing: 0.1em; }
+  .period { color: var(--accent-text); letter-spacing: 0.1em; }
 
   /* --- Stamps ------------------------------------------------------------- */
   .stamps {
@@ -467,7 +452,7 @@ const plural = (v: number, one: string, many: string) => `${n(v)} ${v === 1 ? on
     border-top: 1px solid var(--rule);
     scroll-margin-top: 5rem;
   }
-  .chapter:target h3 { color: var(--accent); }
+  .chapter:target h3 { color: var(--accent-text); }
   .chapter header {
     display: flex;
     align-items: baseline;
@@ -556,7 +541,7 @@ const plural = (v: number, one: string, many: string) => `${n(v)} ${v === 1 ? on
     font-size: 0.68rem;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   /* --- Categories --------------------------------------------------------- */
@@ -602,15 +587,17 @@ const plural = (v: number, one: string, many: string) => `${n(v)} ${v === 1 ? on
 
 <script>
   // The header resolves month picks; this only shows the matching panel. A
-  // month without a panel (no check-ins) keeps the year showing.
+  // month without one had no check-ins, and says so.
   const root = document.querySelector<HTMLElement>('[data-places]');
   if (root) {
     const panels = Array.from(root.querySelectorAll<HTMLElement>('.panel'));
     document.addEventListener('chart:setMonth', (e) => {
       const month = ((e as CustomEvent).detail?.month as number | null) ?? null;
       const key = month === null ? 'all' : String(month);
-      const target = panels.find((p) => p.dataset.panel === key) ?? panels[0];
+      const target = panels.find((p) => p.dataset.panel === key);
       for (const p of panels) p.hidden = p !== target;
+      const empty = root.querySelector<HTMLElement>('[data-empty]');
+      if (empty) empty.hidden = Boolean(target);
     });
   }
 </script>

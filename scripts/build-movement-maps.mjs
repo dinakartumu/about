@@ -38,6 +38,7 @@ import { decodePolyline } from '../src/lib/walk-map.ts';
 import {
   cityBox,
   clusterByDistance,
+  fallbackPlaceName,
   findAnchors,
   geoRoute,
   placeName,
@@ -155,17 +156,26 @@ for (const year of allYears) {
   const cities = [];
   const cityOf = new Map();
   const usedSlugs = new Set();
+  const usedTitles = new Set();
   for (const cluster of clusters) {
     // The view a city opens on, and returns to on Reset: all of its routes.
     const extent = cityBox(cluster.routes.map((r) => r.segments), 1);
     if (!extent) continue;
-    let slug = slugify(cluster.title) || 'elsewhere';
-    for (let n = 2; usedSlugs.has(slug); n++) slug = `${slugify(cluster.title)}-${n}`;
+    // Two clusters can earn the same name (two corners of one state); the
+    // later, smaller one is named for its cities instead.
+    let title = cluster.title;
+    if (usedTitles.has(title)) {
+      title = fallbackPlaceName(cluster.routes.map((r) => ({ city: r.activity.city ?? null })), title);
+    }
+    usedTitles.add(title);
+    const base = slugify(title) || 'elsewhere';
+    let slug = base;
+    for (let n = 2; usedSlugs.has(slug); n++) slug = `${base}-${n}`;
     usedSlugs.add(slug);
     for (const r of cluster.routes) cityOf.set(r.id, slug);
     cities.push({
       slug,
-      title: cluster.title,
+      title,
       extent: extent.map((v) => Math.round(v * 1e4) / 1e4),
       activities: cluster.routes.length,
       miles: Math.round(cluster.miles),
