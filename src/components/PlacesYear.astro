@@ -1,28 +1,29 @@
 ---
 /**
- * One places year: inline year/month header, a monthly check-ins chart stacked
- * by venue category, and the year's top categories/cities/venues (year-scoped
- * /v1/places/stats via from/to). Rendered by /places (current year) and
- * /places/{year}. Clicking a chart bar (or the month dropdown) dims the other
- * months and swaps the three top lists to that month; the header owns the
- * selection. Per-month stats are fetched at build time for months that have
- * check-ins (~140 across every year), so the lists follow the month on any
- * year rather than staying year-scoped.
+ * One places year. Rendered by /places (current year) and /places/{year}.
  *
- * The recent check-in list appears only on the current-year page — five
- * entries. Historical years show just the header, chart, and the three top
- * lists.
+ * The year reads as a passport: a page of stamps, one per city, then a
+ * chapter for each city with the places that were visited most there. A city
+ * with a photoset of its own links to it. Under the chapters sit what the
+ * check-ins were for (categories) and, on the current year, the latest few.
+ *
+ * Picking a month (the rail, or the header's dropdown) turns the passport to
+ * that month. Every period is rendered at build time as its own panel — the
+ * year plus each month with check-ins — and the script only chooses which one
+ * is showing. Per-month stats cost one API call per month with data.
+ *
+ * Cities are merged across spellings (Bangalore/Bengaluru) before they are
+ * counted. The API returns capped top lists, so a quiet city can have a stamp
+ * and no venues; it then gets no chapter rather than an empty one.
  *
  * A single wide trends probe — memoized across every places page — supplies
- * the first year with a check-in, the year navigation range, each year's
- * chart, and the year headline (the sum of that year's monthly counts).
+ * the first year with a check-in, the year navigation range and the monthly
+ * counts.
  *
  * Venue and category icons are Foursquare's 64px dark-gray-on-transparent
- * glyphs; they are inverted on the dark theme only (see the .icon rules).
+ * glyphs, set on an amber chip so they read on both themes (see .icon).
  */
 import {
-  buildGenreStacks,
-  PLACES_PALETTE,
   rewindFetch,
   shapePlacesStats,
   shapeRecentCheckins,
@@ -31,9 +32,18 @@ import {
   wideTrendsPath,
   type PlacesStats,
   type RecentCheckin,
-  type StackMonth,
 } from '../lib/rewind';
-import StackedMonthlyChart from './StackedMonthlyChart.astro';
+import { getCollection } from 'astro:content';
+import {
+  canonicalCity,
+  cityChapters,
+  hashHue,
+  mergeTopLists,
+  placeSlug,
+  stampTilt,
+} from '../lib/archive';
+import { photoUrl } from '../lib/images';
+import MonthRail from './MonthRail.astro';
 import MonthYearHeader from './MonthYearHeader.astro';
 
 type StatsJson = Parameters<typeof shapePlacesStats>[0];
@@ -68,24 +78,6 @@ const total = countByMonth.reduce((sum, v) => sum + v, 0);
 // and would drop check-ins logged at midnight on Jan 1.
 const yearQuery = `from=${encodeURIComponent(`${year}-01-01T00:00:00.000Z`)}&to=${encodeURIComponent(`${year}-12-31T23:59:59.999Z`)}`;
 
-// Per-month venue-CATEGORY breakdown for the stacked chart. One call keyed
-// "YYYY-MM" with a category→count map; sliced to the rendered year and indexed
-// by calendar month (0 = Jan .. 11 = Dec).
-type CategoriesJson = {
-  data: { period: string; categories: Record<string, number>; total: number }[];
-};
-const categoriesJson = await rewindFetch<CategoriesJson>(
-  `/v1/places/categories?${yearQuery}&limit=8`
-);
-const monthlyCategories: (Record<string, number> | undefined)[] = new Array(12);
-for (const bucket of categoriesJson.data) {
-  if (!bucket.period.startsWith(`${year}-`)) continue;
-  const m = Number(bucket.period.slice(5, 7)) - 1;
-  if (m >= 0 && m <= 11) monthlyCategories[m] = bucket.categories;
-}
-const monthlyTotals: number[] = Array.from({ length: 12 }, (_, m) => trendPoints[m]?.value ?? 0);
-const stacks: StackMonth[] = buildGenreStacks(monthlyCategories, monthlyTotals, PLACES_PALETTE);
-const chartHasData = stacks.some((s) => s.total > 0);
 const monthsAvailable = year === currentYear ? now.getUTCMonth() + 1 : 12;
 
 // Year-scoped top lists on every page. Years without check-ins render the
@@ -109,12 +101,72 @@ for (let m = 0; m < 12; m++) {
   monthStats[m] = shapePlacesStats(await rewindFetch<StatsJson>(`/v1/places/stats?${q}`));
 }
 
-// Island payload for the client-side month swap: index 12 is "all months".
-const emptyStats = { topCategories: [], topCities: [], topVenues: [] };
-const islandJson = JSON.stringify({
-  all: stats ?? emptyStats,
-  months: monthStats.map((s) => s ?? emptyStats),
-}).replace(/</g, '\\u003c');
+// Photosets by the city they belong to, so a chapter can open its pictures.
+const photosets = new Map<string, { slug: string; title: string; cover: string; count: number }>();
+for (const { data } of await getCollection('photosets')) {
+  // Only a set named for the city opens from its chapter. The schema's `city`
+  // is a Strava label for finding a set's walks, and several sets can share
+  // one ("Golden Gate" is filed under San Francisco), so it is not used here.
+  const key = canonicalCity(data.title).toLowerCase();
+  if (photosets.has(key)) continue;
+  photosets.set(key, {
+    slug: data.slug,
+    title: data.title,
+    cover: data.cover,
+    count: data.photos.length,
+  });
+}
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+// One panel per period: the whole year first, then each month with check-ins.
+const panelOf = (s: PlacesStats, month: number | null) => {
+  const chapters = cityChapters(s.topCities, s.topVenues).map((c, i) => ({
+    ...c,
+    anchor: `${month ?? 'all'}-${placeSlug(c.name, `city-${i + 1}`)}`,
+    venues: c.venues.slice(0, VENUES_PER_CITY),
+    hue: hashHue(c.name),
+    tilt: stampTilt(c.name),
+    photoset: photosets.get(c.name.toLowerCase()) ?? null,
+  }));
+  const peak = Math.max(1, ...s.topCategories.map((c) => c.count));
+  return {
+    month,
+    label: month === null ? String(year) : `${MONTH_NAMES[month]} ${year}`,
+    stamp: month === null ? String(year) : `${MONTH_NAMES[month].slice(0, 3)} ${year}`,
+    checkins: month === null ? total : (countByMonth[month] ?? 0),
+    chapters,
+    categories: s.topCategories.map((c) => ({ ...c, share: Math.round((c.count / peak) * 100) })),
+  };
+};
+// The year's own top lists stop at ten, so the year panel is put together
+// from those and each month's (see mergeTopLists).
+const months = monthStats.filter((s): s is PlacesStats => s !== null);
+const fullYear: PlacesStats | null = stats && {
+  ...stats,
+  topCities: mergeTopLists(
+    stats.topCities,
+    months.map((s) => s.topCities),
+    (c) => c.name,
+    (c) => ({ ...c, name: canonicalCity(c.name) })
+  ),
+  topVenues: mergeTopLists(
+    stats.topVenues,
+    months.map((s) => s.topVenues),
+    (v) => `${v.name}|${v.city ?? ''}`,
+    (v) => ({ ...v, city: v.city ? canonicalCity(v.city) : v.city })
+  ),
+};
+/** Venues listed under one city. */
+const VENUES_PER_CITY = 6;
+
+const panels = fullYear
+  ? [
+      panelOf(fullYear, null),
+      ...monthStats.flatMap((s, m) => (s ? [panelOf(s, m)] : [])),
+    ]
+  : [];
+const yearPanel = panels[0] ?? null;
 
 // The recent list only appears on the current-year page.
 const showRecent = year === currentYear;
@@ -125,8 +177,7 @@ const checkins: RecentCheckin[] =
       )
     : [];
 
-const listHeading = `Recent Check-ins in ${year}`;
-const emptyText = `No check-ins in ${year}.`;
+const plural = (v: number, one: string, many: string) => `${n(v)} ${v === 1 ? one : many}`;
 ---
 <MonthYearHeader
   title="Places"
@@ -140,254 +191,413 @@ const emptyText = `No check-ins in ${year}.`;
   monthsAvailable={monthsAvailable}
 />
 
-{chartHasData && (
-  <section class="container chart">
-    <div class="chart-card">
-      <StackedMonthlyChart
-        months={stacks}
-        caption="check-ins"
-        ariaLabel={`Check-ins per month in ${year}, by category`}
-      />
-    </div>
-  </section>
-)}
-
-{showRecent && (
+{!yearPanel ? (
   <section class="container">
-    <h2>{listHeading}</h2>
-    <ol class="list" role="list">
-      {checkins.map((c) => (
-        <li>
-          <div class="row">
-            <span class="meta">
-              <span class="name-row">
-                {c.icon && (
-                  <img class="icon" src={c.icon} alt="" width="20" height="20" loading="lazy" decoding="async" />
-                )}
-                <span class="name">{c.venueName}</span>
-              </span>
-              <span class="sub muted">{c.place ? `${c.category} · ${c.place}` : c.category}</span>
-              {c.shout && <span class="shout sub">{c.shout}</span>}
-            </span>
-            <span class="date muted">{c.date}</span>
-          </div>
-        </li>
-      ))}
-      {checkins.length === 0 && <li class="empty muted">{emptyText}</li>}
-    </ol>
+    <p class="muted nothing">No check-ins in {year}.</p>
   </section>
-)}
+) : (
+  <div class="places" data-places>
+    <section class="container summary-strip">
+      <dl class="figures">
+        <div>
+          <dt>Check-ins</dt>
+          <dd>{n(total)}</dd>
+        </div>
+        <div>
+          <dt>Cities</dt>
+          <dd>
+            {yearPanel.chapters.length}
+          </dd>
+        </div>
+        {yearPanel.chapters[0] && (
+          <div>
+            <dt>Most at home in</dt>
+            <dd>{yearPanel.chapters[0].name}</dd>
+          </div>
+        )}
+        {yearPanel.categories[0] && (
+          <div>
+            <dt>Usually for</dt>
+            <dd>{yearPanel.categories[0].name}</dd>
+          </div>
+        )}
+      </dl>
+    </section>
 
-<section class="container">
-  <div class="cols">
-    <div>
-      <h2>Top Categories</h2>
-      <ol id="top-categories" class="list compact" role="list">
-        {(stats?.topCategories ?? []).map((c) => (
-          <li>
-            <div class="row">
-              <span class="name-row">
-                {c.icon && (
-                  <img class="icon" src={c.icon} alt="" width="20" height="20" loading="lazy" decoding="async" />
+    <section class="container controls">
+      <MonthRail counts={countByMonth} monthsAvailable={monthsAvailable} noun="check-ins" />
+    </section>
+
+    <section class="container" data-empty hidden>
+      <p class="muted">No check-ins that month.</p>
+    </section>
+
+    {panels.map((panel) => (
+      <div class="panel" data-panel={panel.month ?? 'all'} hidden={panel.month !== null}>
+        <section class="container">
+          <h2 class="section-label">
+            Passport <span class="period">{panel.label}</span>
+          </h2>
+          <ul class="stamps" role="list">
+            {panel.chapters.map((c) => (
+              <li>
+                <a
+                  class="stamp"
+                  href={c.venues.length > 0 || c.photoset ? `#${c.anchor}` : undefined}
+                  style={`--hue:${c.hue};--tilt:${c.tilt}deg`}
+                >
+                  <span class="stamp-top">Arrived</span>
+                  <span class="stamp-city">{c.name}</span>
+                  <span class="stamp-count">{plural(c.count, 'visit', 'visits')}</span>
+                  <span class="stamp-date">{panel.stamp}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section class="container">
+          <h2 class="section-label">
+            Chapters <span class="period">{panel.label}</span>
+          </h2>
+          <ol class="chapters" role="list">
+            {panel.chapters.filter((c) => c.venues.length > 0 || c.photoset).map((c, i) => (
+              <li
+                class="chapter"
+                id={c.anchor}
+                style={`--hue:${c.hue}`}
+              >
+                <header>
+                  <span class="chapter-no">{String(i + 1).padStart(2, '0')}</span>
+                  <h3>{c.name}</h3>
+                  <span class="chapter-count">{plural(c.count, 'check-in', 'check-ins')}</span>
+                </header>
+                {c.venues.length > 0 && (
+                  <ol class="venues" role="list">
+                    {c.venues.map((v) => (
+                      <li>
+                        {v.icon ? (
+                          <img class="icon" src={v.icon} alt="" width="20" height="20" loading="lazy" decoding="async" />
+                        ) : (
+                          <span class="icon" aria-hidden="true"></span>
+                        )}
+                        <span class="venue">{v.name}</span>
+                        <span class="count muted">{n(v.count)}</span>
+                      </li>
+                    ))}
+                  </ol>
                 )}
-                <span class="name">{c.name}</span>
-              </span>
-              <span class="count muted">{n(c.count)}</span>
-            </div>
-          </li>
-        ))}
-        {(stats?.topCategories ?? []).length === 0 && <li class="empty muted">Nothing here yet.</li>}
-      </ol>
-    </div>
-    <div>
-      <h2>Top Cities</h2>
-      <ol id="top-cities" class="list compact" role="list">
-        {(stats?.topCities ?? []).map((c) => (
-          <li>
-            <div class="row">
-              <span class="name">{c.name}</span>
-              <span class="count muted">{n(c.count)}</span>
-            </div>
-          </li>
-        ))}
-        {(stats?.topCities ?? []).length === 0 && <li class="empty muted">Nothing here yet.</li>}
-      </ol>
-    </div>
-    <div>
-      <h2>Top Venues</h2>
-      <ol id="top-venues" class="list compact" role="list">
-        {(stats?.topVenues ?? []).map((v) => (
-          <li>
-            <div class="row">
-              <span class="name-row">
-                {v.icon && (
-                  <img class="icon" src={v.icon} alt="" width="20" height="20" loading="lazy" decoding="async" />
+                {c.photoset && (
+                  <a class="album" href={`/photos/${c.photoset.slug}`}>
+                    <img
+                      src={photoUrl(c.photoset.cover, { width: 640, height: 400, fit: 'cover' })}
+                      alt=""
+                      width="320"
+                      height="200"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    <span>
+                      Photographs from {c.photoset.title} <b>{c.photoset.count} frames →</b>
+                    </span>
+                  </a>
                 )}
-                <span class="name">{v.name}</span>
-                {v.city && <span class="city muted">{v.city}</span>}
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        {panel.categories.length > 0 && (
+          <section class="container">
+            <h2 class="section-label">
+              What for <span class="period">{panel.label}</span>
+            </h2>
+            <ol class="categories" role="list">
+              {panel.categories.map((c) => (
+                <li>
+                  {c.icon ? (
+                    <img class="icon" src={c.icon} alt="" width="20" height="20" loading="lazy" decoding="async" />
+                  ) : (
+                    <span class="icon" aria-hidden="true"></span>
+                  )}
+                  <span class="venue">{c.name}</span>
+                  <span class="meter" aria-hidden="true"><i style={`width:${c.share}%`}></i></span>
+                  <span class="count muted">{n(c.count)}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+      </div>
+    ))}
+
+    {showRecent && checkins.length > 0 && (
+      <section class="container">
+        <h2 class="section-label">Lately</h2>
+        <ol class="lately" role="list">
+          {checkins.map((c) => (
+            <li>
+              <span class="date">{c.date}</span>
+              <span class="meta">
+                <span class="venue">{c.venueName}</span>
+                <span class="sub muted">{c.place ? `${c.category} · ${c.place}` : c.category}</span>
+                {c.shout && <span class="shout">“{c.shout}”</span>}
               </span>
-              <span class="count muted">{n(v.count)}</span>
-            </div>
-          </li>
-        ))}
-        {(stats?.topVenues ?? []).length === 0 && <li class="empty muted">Nothing here yet.</li>}
-      </ol>
-    </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+    )}
   </div>
-</section>
-
-<script id="places-island" type="application/json" is:inline set:html={islandJson} />
-
-<script>
-  // Swap the three top lists when the header resolves a month selection.
-  // MonthYearHeader owns the dropdown and the chart-bar clicks; it dispatches
-  // `chart:setMonth` with a calendar month index, or null for "all months".
-  {
-    const island = document.getElementById('places-island');
-    type Counted = { name: string; count: number; icon?: string | null };
-    type Venue = Counted & { city?: string | null };
-    type Stats = { topCategories: Counted[]; topCities: Counted[]; topVenues: Venue[] };
-
-    if (island?.textContent) {
-      const data = JSON.parse(island.textContent) as { all: Stats; months: Stats[] };
-
-      const esc = (s: string) =>
-        s.replace(
-          /[&<>"']/g,
-          (c) =>
-            ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string
-        );
-
-      const n = (v: number) => Math.round(v).toLocaleString('en-US');
-
-      const icon = (src?: string | null) =>
-        src
-          ? `<img class="icon" src="${esc(src)}" alt="" width="20" height="20" loading="lazy" decoding="async">`
-          : '';
-
-      const iconLi = (c: Counted) =>
-        `<li><div class="row"><span class="name-row">${icon(c.icon)}<span class="name">${esc(c.name)}</span></span><span class="count muted">${n(c.count)}</span></div></li>`;
-
-      const cityLi = (c: Counted) =>
-        `<li><div class="row"><span class="name">${esc(c.name)}</span><span class="count muted">${n(c.count)}</span></div></li>`;
-
-      const venueLi = (v: Venue) =>
-        `<li><div class="row"><span class="name-row">${icon(v.icon)}<span class="name">${esc(v.name)}</span>${
-          v.city ? `<span class="city muted">${esc(v.city)}</span>` : ''
-        }</span><span class="count muted">${n(v.count)}</span></div></li>`;
-
-      const fill = <T,>(id: string, items: T[], render: (i: T) => string) => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        el.innerHTML = items.length
-          ? items.map(render).join('')
-          : '<li class="empty muted">Nothing here yet.</li>';
-      };
-
-      document.addEventListener('chart:setMonth', (e) => {
-        const month = (e as CustomEvent).detail?.month as number | null;
-        const s = month == null ? data.all : (data.months[month] ?? data.all);
-        fill('top-categories', s.topCategories, iconLi);
-        fill('top-cities', s.topCities, cityLi);
-        fill('top-venues', s.topVenues, venueLi);
-      });
-    }
-  }
-</script>
+)}
 
 <style>
-  .container { max-width: 44rem; }
+  .nothing { margin: 2rem 0; }
 
-  .chart { margin-top: 1.75rem; }
-  .chart-card {
-    background: var(--surface);
-    border-radius: 12px;
-    padding: 1.25rem 1rem 0.75rem;
+  .summary-strip { margin-top: 2rem; }
+  .figures {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: 1.1rem 1.5rem;
+    margin: 0;
+    padding: 1.1rem 0;
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
   }
+  .figures dt {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .figures dd {
+    margin: 0.15rem 0 0;
+    font-family: var(--serif);
+    font-size: clamp(1.4rem, 3vw, 2rem);
+    line-height: 1.15;
+    color: var(--heading);
+    font-variant-numeric: tabular-nums;
+  }
+  .controls { margin-top: 2.5rem; }
+  .panel[hidden] { display: none; }
+  .period { color: var(--accent-text); letter-spacing: 0.1em; }
 
-  h2 { font-size: 1.1rem; margin: 2.25rem 0 0.75rem; }
+  /* --- Stamps ------------------------------------------------------------- */
+  .stamps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem 1.75rem;
+    list-style: none;
+    margin: 0;
+    padding: 1.75rem 1.5rem;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+  }
+  .stamp {
+    --ink: hsl(var(--hue) 48% 62%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+    min-width: 9.5rem;
+    padding: 0.7rem 1.1rem 0.6rem;
+    color: var(--ink);
+    text-align: center;
+    border: 2px solid var(--ink);
+    border-radius: 0.5rem;
+    outline: 1px solid var(--ink);
+    outline-offset: 3px;
+    transform: rotate(var(--tilt));
+    opacity: 0.88;
+    transition: transform 0.18s, opacity 0.18s;
+  }
+  :global(:root[data-theme='light']) .stamp { --ink: hsl(var(--hue) 55% 38%); }
+  .stamp:hover,
+  .stamp:focus-visible {
+    color: var(--ink);
+    opacity: 1;
+    transform: rotate(0deg) scale(1.04);
+  }
+  .stamp-top,
+  .stamp-count,
+  .stamp-date {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+  .stamp-city {
+    font-family: var(--serif);
+    font-size: 1.35rem;
+    line-height: 1.1;
+    padding: 0.15rem 0;
+    border-top: 1px solid currentColor;
+    border-bottom: 1px solid currentColor;
+    width: 100%;
+  }
+  .stamp-date { opacity: 0.75; }
 
-  /* Everything inside .list is addressed with :global() because the month
-     swap rebuilds these rows via innerHTML, and elements created that way
-     never get Astro's data-astro-cid-* attribute — scoped selectors would
-     simply stop matching, dropping the layout entirely. Scoping stays on the
-     .list container, so nothing leaks past it. Same approach as
-     ListeningYear.astro. */
-  .list {
+  /* --- Chapters ----------------------------------------------------------- */
+  .chapters {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
+    gap: 0 3rem;
     list-style: none;
     margin: 0;
     padding: 0;
-    max-width: 44rem;
   }
-  .list :global(li) + :global(li) { border-top: 1px solid var(--surface); }
-  .list :global(.row) {
+  .chapter {
+    padding: 1.4rem 0 1.6rem;
+    border-top: 1px solid var(--rule);
+    scroll-margin-top: 5rem;
+  }
+  .chapter:target h3 { color: var(--accent-text); }
+  .chapter header {
     display: flex;
     align-items: baseline;
-    gap: 1rem;
-    padding: 0.55rem 0;
+    gap: 0.75rem;
   }
-  .list :global(.meta) {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
+  .chapter-no {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    color: hsl(var(--hue) 48% 62%);
   }
-
-  .list :global(.name-row) {
+  .chapter h3 {
+    flex: 1;
+    margin: 0;
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: 1.7rem;
+    line-height: 1.15;
+    color: var(--heading);
+  }
+  .chapter-count {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .venues,
+  .categories,
+  .lately {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .venues { margin-top: 0.7rem; }
+  .venues li,
+  .categories li {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    min-width: 0;
+    gap: 0.65rem;
+    padding: 0.35rem 0;
   }
-
-  /* Foursquare glyphs are dark gray on transparent: invert on the dark
-     theme (the default), show as-is when the visitor picks light. */
-  .list :global(.icon) {
-    flex-shrink: 0;
+  .icon {
+    flex: 0 0 26px;
     width: 26px;
     height: 26px;
     padding: 4px;
     box-sizing: border-box;
     border-radius: 50%;
-    /* Fixed warm chip: the Foursquare glyphs are dark gray, so a light
-       background reads correctly on both themes without filters. */
-    background: #e9e4da;
+    /* Fixed amber chip: the Foursquare glyphs are dark gray and read on it
+       in both themes without filters. */
+    background: #cb7e33;
   }
-  :global(:root[data-theme='light']) .list :global(.icon) { filter: none; }
-
-  .list :global(.name) {
+  .venue {
+    flex: 1;
+    min-width: 0;
     color: var(--heading);
-    font-weight: 500;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .list :global(.sub) { font-size: 0.85rem; }
-  .list :global(.shout) { font-style: italic; }
-
-  .list :global(.date),
-  .list :global(.count) {
-    margin-left: auto;
-    white-space: nowrap;
-    font-size: 0.9rem;
+  .count {
+    font-size: 0.85rem;
     font-variant-numeric: tabular-nums;
   }
+  .album {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    margin-top: 0.9rem;
+    font-size: 0.9rem;
+    color: var(--text);
+  }
+  .album img {
+    width: 6rem;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    background: var(--surface);
+  }
+  .album b {
+    display: block;
+    font-family: var(--mono);
+    font-weight: 400;
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent-text);
+  }
 
-  /* Two columns at the full 44rem width; the third list wraps to a second
-     row, and everything stacks to one column on narrow screens. */
-  .cols {
+  /* --- Categories --------------------------------------------------------- */
+  .categories { columns: 2; column-gap: 3rem; }
+  .categories li { break-inside: avoid; border-bottom: 1px solid var(--rule); }
+  .categories .venue { flex: 0 1 12rem; }
+  .meter { flex: 1; height: 3px; background: var(--rule); }
+  .meter i { display: block; height: 100%; background: var(--accent); }
+
+  /* --- Lately ------------------------------------------------------------- */
+  .lately li {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-    gap: 0 2.5rem;
-    max-width: 44rem;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: 1rem;
+    padding: 0.7rem 0;
+    border-bottom: 1px solid var(--rule);
   }
-  .compact :global(.name) { font-weight: 400; color: var(--text); }
-
-  .list :global(.city) {
-    font-size: 0.85rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .lately .date {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding-top: 0.25rem;
   }
+  .meta { display: flex; flex-direction: column; min-width: 0; }
+  .sub { font-size: 0.85rem; }
+  .shout { font-family: var(--serif); font-style: italic; margin-top: 0.2rem; }
 
-  .list :global(.empty) { padding: 0.55rem 0; }
+  @media (max-width: 40rem) {
+    .stamps { padding: 1.25rem 0.75rem; gap: 1.1rem; justify-content: center; }
+    .stamps { gap: 0.9rem 0.8rem; }
+    .stamp { min-width: 0; flex: 0 1 calc(33.3% - 0.6rem); padding: 0.45rem 0.3rem 0.4rem; outline-offset: 2px; }
+    .stamp-city { font-size: 0.95rem; overflow-wrap: anywhere; }
+    .stamp-top, .stamp-count, .stamp-date { font-size: 0.5rem; letter-spacing: 0.1em; }
+    .chapters { grid-template-columns: 1fr; }
+    .categories { columns: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .stamp { transition: none; }
+  }
 </style>
+
+<script>
+  // The header resolves month picks; this only shows the matching panel. A
+  // month without one had no check-ins, and says so.
+  const root = document.querySelector<HTMLElement>('[data-places]');
+  if (root) {
+    const panels = Array.from(root.querySelectorAll<HTMLElement>('.panel'));
+    document.addEventListener('chart:setMonth', (e) => {
+      const month = ((e as CustomEvent).detail?.month as number | null) ?? null;
+      const key = month === null ? 'all' : String(month);
+      const target = panels.find((p) => p.dataset.panel === key);
+      for (const p of panels) p.hidden = p !== target;
+      const empty = root.querySelector<HTMLElement>('[data-empty]');
+      if (empty) empty.hidden = Boolean(target);
+    });
+  }
+</script>

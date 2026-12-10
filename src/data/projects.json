@@ -1,43 +1,200 @@
 [
   {
-    "title": "PhotoDrift",
-    "blurb": "macOS menu bar app that shuffles your desktop wallpaper from Apple Photos and Lightroom albums.",
-    "href": "/photodrift",
-    "year": "2026"
-  },
-  {
     "title": "Pageloop",
-    "blurb": "TODO: one-liner about what you build at Pageloop.",
+    "blurb": "An AI agent that keeps help-center articles up to date.",
     "href": "https://pageloop.ai",
-    "year": "2026"
+    "year": "2024–present",
+    "logo": "/projects/logos/pageloop.png"
   },
   {
     "title": "Nostaliga",
     "blurb": "A timeline of everything you've done — music, workouts, photos, and check-ins reconstructed into one personal history, all on-device.",
     "href": "https://nostaliga.app",
-    "year": "2026"
+    "year": "2025–present",
+    "logo": "/projects/logos/nostaliga.png"
   },
   {
-    "title": "This site",
-    "blurb": "Astro, Cloudflare R2 photosets imported straight from Lightroom.",
-    "href": "https://github.com/dinakartumu/about",
-    "year": "2026"
+    "title": "Cometrail",
+    "blurb": "iOS app that turns your runs and rides into an animated map you can export as video, with routes pulled from Apple Health and Strava.",
+    "href": "https://cometrail.app",
+    "year": "2025–present",
+    "logo": "/projects/logos/cometrail.png"
+  },
+  {
+    "title": "PhotoDrift",
+    "blurb": "macOS menu bar app that shuffles your desktop wallpaper from Apple Photos and Lightroom albums.",
+    "href": "/photodrift",
+    "year": "2026",
+    "logo": "/projects/logos/photodrift.png"
   },
   {
     "title": "My Activities",
     "blurb": "Web app that visualized my daily activity data — places, music, movement — the predecessor to Nostaliga.",
-    "href": "https://github.com/dinakartumu/myactivities-website",
-    "year": "2019"
+    "year": "2015–2025",
+    "slug": "my-activities",
+    "kind": "Website, then iOS app",
+    "logo": "/projects/logos/my-activities.png",
+    "story": [
+      "I started My Activities as a web app after seeing Gyroscope, and it is how I learned web development. I built it with React, Node.js and MongoDB.",
+      "When Moves shut down its API, I started on an iOS app instead. The idea behind it: pull the data from every service and store it on the phone, so any graph can be drawn instantly.",
+      "I built it for myself."
+    ],
+    "groups": [
+      {
+        "title": "Website",
+        "frame": "web",
+        "shots": [
+          {
+            "src": "/projects/my-activities/day-map.webp",
+            "width": 1600,
+            "height": 1200,
+            "caption": "A day on the map",
+            "alt": "A day's route on a dark map with a timeline and the places visited"
+          },
+          {
+            "src": "/projects/my-activities/day-detail.webp",
+            "width": 1600,
+            "height": 1200,
+            "caption": "The rest of the day",
+            "alt": "Steps, sleep, time online by app, and the songs played that day"
+          },
+          {
+            "src": "/projects/my-activities/year.webp",
+            "width": 1600,
+            "height": 1200,
+            "caption": "A year",
+            "alt": "Title screen for 2016 with totals for running, cycling, steps, places, travel, music and time online"
+          },
+          {
+            "src": "/projects/my-activities/year-places.webp",
+            "width": 1600,
+            "height": 1200,
+            "caption": "Places in a year",
+            "alt": "Map of the United States with the 407 places visited in 2016 and the most-visited ones listed"
+          }
+        ]
+      },
+      {
+        "title": "iOS app",
+        "frame": "phone",
+        "shots": [
+          {
+            "src": "/projects/my-activities/ios-year.webp",
+            "width": 828,
+            "height": 1793,
+            "caption": "A year",
+            "alt": "Stacked monthly bars for 2019: time online split into productive and distracting, and coding hours by project"
+          },
+          {
+            "src": "/projects/my-activities/ios-coding.webp",
+            "width": 828,
+            "height": 1793,
+            "caption": "Coding",
+            "alt": "Three years of coding time from WakaTime as monthly bars, with totals and hours per project"
+          },
+          {
+            "src": "/projects/my-activities/ios-places.webp",
+            "width": 828,
+            "height": 1793,
+            "caption": "Places",
+            "alt": "Check-ins per month since 2013, counts of places, cities, states and countries, and a map of them"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Liscio",
+    "blurb": "Client portal for accounting firms — secure messages, e-signatures, document management and tax organizers. I was a founding engineer.",
+    "href": "https://www.liscio.me/",
+    "year": "2017–2023",
+    "logo": "/projects/logos/liscio.png"
   },
   {
     "title": "Cobalt Theme",
     "blurb": "Chrome extension that brought dark mode to YouTube and GitHub before they had one.",
-    "href": "https://github.com/dinakartumu/darkmode",
-    "year": "2017"
+    "year": "2016",
+    "slug": "cobalt-theme",
+    "kind": "Chrome extension",
+    "frame": "web",
+    "shots": [
+      {
+        "src": "/projects/cobalt-theme/github-profile.webp",
+        "width": 1600,
+        "height": 1200,
+        "caption": "GitHub profile",
+        "alt": "A GitHub profile page in a dark navy theme"
+      },
+      {
+        "src": "/projects/cobalt-theme/github-commit.webp",
+        "width": 1600,
+        "height": 1200,
+        "caption": "GitHub commit",
+        "alt": "A GitHub commit diff in the dark theme"
+      },
+      {
+        "src": "/projects/cobalt-theme/youtube-player.webp",
+        "width": 1600,
+        "height": 1200,
+        "caption": "YouTube player",
+        "alt": "A YouTube video page in the dark theme"
+      },
+      {
+        "src": "/projects/cobalt-theme/youtube-channel.webp",
+        "width": 1600,
+        "height": 1200,
+        "caption": "YouTube channel",
+        "alt": "A YouTube channel page in the dark theme"
+      }
+    ],
+    "links": [
+      {
+        "href": "https://github.com/dinakartumu/darkmode"
+      }
+    ]
   },
   {
     "title": "Wooter",
     "blurb": "iOS and Android app for sports leagues — live scores, teams, players, and game schedules.",
-    "year": "2017"
+    "year": "2015–2016",
+    "slug": "wooter",
+    "kind": "iOS and Android app",
+    "frame": "phone",
+    "shots": [
+      {
+        "src": "/projects/wooter/scores.webp",
+        "width": 828,
+        "height": 1472,
+        "caption": "Scores",
+        "alt": "Weekly schedule of games with tip-off times"
+      },
+      {
+        "src": "/projects/wooter/teams.webp",
+        "width": 828,
+        "height": 1472,
+        "caption": "Teams",
+        "alt": "League standings by division"
+      },
+      {
+        "src": "/projects/wooter/players.webp",
+        "width": 828,
+        "height": 1472,
+        "caption": "Players",
+        "alt": "Player list ranked by points per game"
+      },
+      {
+        "src": "/projects/wooter/game.webp",
+        "width": 828,
+        "height": 1472,
+        "caption": "Game",
+        "alt": "A single game with both teams' season averages side by side"
+      }
+    ],
+    "logo": "/projects/logos/wooter.png",
+    "links": [
+      {
+        "href": "https://wooter.com/"
+      }
+    ]
   }
 ]

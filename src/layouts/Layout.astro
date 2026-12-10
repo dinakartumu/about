@@ -10,6 +10,12 @@ interface Props {
   image?: string;
   imageWidth?: number;
   imageHeight?: number;
+  /** Open Graph type; "profile" on the About page. */
+  ogType?: string;
+  /** schema.org structured data for the page: one object, or several. */
+  jsonLd?: object | object[];
+  /** Site path of a Markdown version of this page, for language models. */
+  markdown?: string;
 }
 const {
   title,
@@ -17,7 +23,13 @@ const {
   image,
   imageWidth = 1200,
   imageHeight = 630,
+  ogType = 'website',
+  jsonLd,
+  markdown,
 } = Astro.props;
+const ldBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
+// "<" is escaped so no text in the data can close the script element.
+const ldJson = (block: object) => JSON.stringify(block).replace(/</g, '\\u003c');
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 // Square images (e.g. a profile photo) look best as a small summary card;
 // wide images use the large-image card.
@@ -29,11 +41,16 @@ const twitterCard = image && imageWidth !== imageHeight ? 'summary_large_image' 
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
+    <meta name="author" content="Dinakar Tumu" />
     <link rel="canonical" href={canonical} />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {markdown && (
+      <link rel="alternate" type="text/markdown" href={new URL(markdown, Astro.site).href} title="Markdown version" />
+    )}
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
     <!-- Open Graph / Twitter link previews -->
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ogType} />
     <meta property="og:site_name" content="Dinakar Tumu" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -50,13 +67,18 @@ const twitterCard = image && imageWidth !== imageHeight ? 'summary_large_image' 
       </Fragment>
     )}
     <script is:inline>
-      // Set theme before first paint: saved choice, else system preference.
+      // The site follows the system theme; there is no switcher. Set it before
+      // first paint and keep it in step if the system flips while the page is open.
       (() => {
-        const saved = localStorage.getItem('theme');
-        document.documentElement.dataset.theme =
-          saved ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        const light = matchMedia('(prefers-color-scheme: light)');
+        const apply = () => (document.documentElement.dataset.theme = light.matches ? 'light' : 'dark');
+        apply();
+        light.addEventListener('change', apply);
+        // An earlier version let visitors pick a theme; drop that saved choice.
+        try { localStorage.removeItem('theme'); } catch {}
       })();
     </script>
+    {ldBlocks.map((block) => <script type="application/ld+json" is:inline set:html={ldJson(block)} />)}
     <title>{title}</title>
   </head>
   <body>

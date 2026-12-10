@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
 import { photoUrl } from '../lib/images';
+import { aboutSections, paragraphHtml, profile, profileJsonLd, type AboutSection } from '../lib/profile';
 
 const portrait = '/portrait.jpg';
 
@@ -27,18 +28,20 @@ const trio = [pick('varanasi'), pick('stanford-university'), pick('mill-valley')
   slug: string;
 }[];
 
-const work = [
-  { role: 'Founding Engineer', org: 'Pageloop', where: 'Bengaluru', period: '2024 — Present' },
-  { role: 'Frontend Developer', org: 'Liscio', where: 'Remote', period: '2017 — 2023' },
-  { role: 'Front End Developer', org: 'Wooter', where: 'New York', period: '2015 — 2017' },
-];
-
-const education = [
-  { degree: 'M.S., Computer Science', org: 'New York Institute of Technology', period: '2013 — 2015' },
-  { degree: 'B.Tech, Information Technology', org: 'Hindustan University', period: '2008 — 2012' },
-];
+const { work, education } = profile;
+const section = (key: AboutSection['key']) => aboutSections.find((s) => s.key === key)!;
+const url = (path: string) => new URL(path, Astro.site).href;
 ---
-<Layout title="About · Dinakar Tumu">
+<Layout
+  title="About · Dinakar Tumu"
+  description={profile.summary}
+  image={url(portrait)}
+  imageWidth={1400}
+  imageHeight={1400}
+  ogType="profile"
+  jsonLd={profileJsonLd(url)}
+  markdown="/about.md"
+>
   <article class="about">
     <header class="hero container">
       <div class="hero-text">
@@ -48,21 +51,7 @@ const education = [
     </header>
 
     <div class="body container">
-      <p>
-        I build software for a living and take photographs for everything else. Right now
-        I'm a founding engineer at <a href="https://pageloop.ai">Pageloop</a>, where we're
-        building an AI agent for help-center operations. It reads what changed in your
-        product — Linear issues, release notes, support tickets, Slack threads — and
-        updates your Intercom and Zendesk articles in seconds, so support teams stop
-        shipping outdated screenshots and stale FAQs.
-      </p>
-      <p>
-        I've been writing code since 2012. I did my master's in Computer Science at NYIT
-        in New York, and spent the better part of a decade shipping web, mobile, and desktop
-        products across New York and the Bay Area — an Ionic app at Wooter, and six years of
-        frontend at Liscio, where I also built a desktop app and its Stripe and QuickBooks
-        integrations.
-      </p>
+      {section('intro').paragraphs.map((p) => <p set:html={paragraphHtml(p)} />)}
     </div>
 
     {banner && (
@@ -80,35 +69,13 @@ const education = [
     )}
 
     <section class="body container">
-      <h2>What I'm working on</h2>
-      <p>
-        Right now I'm building <a href="https://nostaliga.app">Nostaliga</a>, an app that
-        surfaces the memories tied to the music you listen to — the best ride, the most
-        memorable trip, your favorite coffee shop, and everything in between — all
-        reconstructed on your device.
-      </p>
+      <h2>{section('now').heading}</h2>
+      {section('now').paragraphs.map((p) => <p set:html={paragraphHtml(p)} />)}
     </section>
 
     <section class="body container">
-      <h2>Photography</h2>
-      <p>
-        I got into photography during my master's in New York. Every weekend a friend and
-        I would pick a neighborhood — the West Village, DUMBO, wherever — and just walk it
-        with our phones. It was the peak of iPhone photography, so we'd come home, edit
-        everything in VSCO, and post it to the VSCO community.
-      </p>
-      <p>
-        When I moved to the Bay Area I got into cycling, and during COVID I decamped to
-        La Mesa in San Diego with friends, where wandering new neighborhoods on foot became
-        the whole point again. Back in the Bay Area I kept up the long walks and the
-        pictures, <a href="https://x.com/dinakartumu/status/1477819452141965313">posting
-        them on Twitter</a> along the way.
-      </p>
-      <p>
-        I'm a big fan of colors, so the editing is half the
-        fun: everything here was edited in Lightroom, where I like experimenting with
-        different presets until the mood feels right.
-      </p>
+      <h2>{section('photography').heading}</h2>
+      {section('photography').paragraphs.map((p) => <p set:html={paragraphHtml(p)} />)}
     </section>
 
     {trio.length > 0 && (
@@ -161,14 +128,8 @@ const education = [
     </section>
 
     <section class="body container">
-      <h2>Get in touch</h2>
-      <p>
-        I'm always happy to hear from people building thoughtful software — or just
-        wanting to talk shop about cameras. Reach me at
-        <a href="mailto:dinakar91@gmail.com">dinakar91@gmail.com</a>, or find me on
-        <a href="https://github.com/dinakartumu">GitHub</a> and
-        <a href="https://www.linkedin.com/in/dinakartumu">LinkedIn</a>.
-      </p>
+      <h2>{section('contact').heading}</h2>
+      {section('contact').paragraphs.map((p) => <p set:html={paragraphHtml(p)} />)}
     </section>
   </article>
 </Layout>
@@ -177,7 +138,7 @@ const education = [
   /* Paul-Stamatiou-style long read: a narrow prose column with photos that
      break out wider. Reuses the site's .container for the outer bound. */
   .about a { color: var(--heading); text-decoration: underline; text-underline-offset: 3px; }
-  .about a:hover { color: var(--accent); }
+  .about a:hover { color: var(--accent-text); }
 
   .hero { max-width: 44rem; margin: 1rem auto 3rem; }
   .hero h1 { font-size: clamp(2.2rem, 5vw, 3.2rem); margin: 0; }

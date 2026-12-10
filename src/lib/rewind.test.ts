@@ -2,11 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   activityFigures,
   buildArtistSparklines,
-  buildGenreStacks,
   fmtDuration,
   fmtWatchDate,
-  LISTENING_OTHER_COLOR,
-  LISTENING_RAMP,
   monthRanges,
   sparklinePath,
   runningMonthlyPoints,
@@ -136,7 +133,7 @@ describe('shapeTopList', () => {
   it('maps image cdn_url and dominant color when present', () => {
     const artists = shapeTopList(topArtists);
     const withImage = artists.find((a) => a.name === 'J Dilla')!;
-    expect(withImage.image).toEqual({
+    expect(withImage.image).toMatchObject({
       url: 'https://cdn.dinakartumu.com/cdn-cgi/image/width=300,height=300,fit=cover,format=auto,quality=85/listening/artists/145/original.jpg?v=1',
       dominantColor: '#a06e3c',
     });
@@ -233,6 +230,7 @@ describe('shapeTopList', () => {
     expect(shaped[0].image).toEqual({
       url: 'https://cdn.dinakartumu.com/x.jpg',
       dominantColor: '#1a1a1a',
+      accentColor: null,
     });
   });
 });
@@ -251,13 +249,53 @@ describe('shapeRecentWatches', () => {
       monthIndex: 6,
       tmdbUrl: 'https://www.themoviedb.org/movie/1628448',
       rewatch: false,
+      shortDate: 'Jul 19',
+      director: null,
+      runtimeMin: null,
+      genres: [],
+      tagline: null,
     });
+  });
+
+  it('carries director, runtime, genres, tagline and artwork colours through', () => {
+    const [entry] = (watchingRecent as { data: { movie: Record<string, unknown> }[] }).data;
+    const full = {
+      ...entry,
+      movie: {
+        ...entry.movie,
+        director: 'Lokesh Kanagaraj',
+        duration_min: 145,
+        genres: ['Action', 'Thriller'],
+        tagline: 'One night.',
+        image: { cdn_url: 'https://cdn.dinakartumu.com/p.jpg', dominant_color: '#203040', accent_color: '#c08040' },
+      },
+    };
+    const [shaped] = shapeRecentWatches({ data: [full] });
+    expect(shaped.director).toBe('Lokesh Kanagaraj');
+    expect(shaped.runtimeMin).toBe(145);
+    expect(shaped.genres).toEqual(['Action', 'Thriller']);
+    expect(shaped.tagline).toBe('One night.');
+    expect(shaped.image).toEqual({
+      url: 'https://cdn.dinakartumu.com/p.jpg',
+      dominantColor: '#203040',
+      accentColor: '#c08040',
+    });
+  });
+
+  it('maps an empty director or tagline and a zero runtime to null', () => {
+    const [entry] = (watchingRecent as { data: { movie: Record<string, unknown> }[] }).data;
+    const bare = { ...entry, movie: { ...entry.movie, director: '', duration_min: 0, tagline: '' } };
+    const [shaped] = shapeRecentWatches({ data: [bare] });
+    expect(shaped.director).toBeNull();
+    expect(shaped.runtimeMin).toBeNull();
+    expect(shaped.tagline).toBeNull();
+    expect(shaped.genres).toEqual([]);
   });
 
   it('maps the poster cdn_url and dominant color when present', () => {
     const watches = shapeRecentWatches(watchingRecent);
     const strangeDays = watches.find((w) => w.title === 'Strange Days')!;
-    expect(strangeDays.image).toEqual({
+    expect(strangeDays.image).toMatchObject({
       url: 'https://cdn.dinakartumu.com/cdn-cgi/image/width=240,height=360,fit=cover,format=auto,quality=85/watching/movies/1839/original.jpg?v=1',
       dominantColor: '#000000',
     });
@@ -305,6 +343,7 @@ describe('shapeRecentWatches', () => {
     expect(shaped[0].image).toEqual({
       url: 'https://cdn.dinakartumu.com/p.jpg',
       dominantColor: '#1a1a1a',
+      accentColor: null,
     });
   });
 });
@@ -756,6 +795,9 @@ describe('shapeActivities', () => {
       stravaUrl: 'https://www.strava.com/activities/1113442572',
       place: 'Mira Mesa, California',
       routePath: expect.stringMatching(/^M \d+(\.\d)?,\d+(\.\d)? L /),
+      id: '1113442572',
+      sportType: 'Ride',
+      shortDate: 'Dec 26',
     });
   });
 
@@ -1012,50 +1054,6 @@ describe('yearHeadline', () => {
 
   it('throws when the rollup lacks a total', () => {
     expect(() => yearHeadline({ year: 2026 })).toThrow(/total_scrobbles/);
-  });
-});
-
-describe('buildGenreStacks', () => {
-  it('ranks named genres and folds the API Other bucket into the tail', () => {
-    const jan = { Pop: 100, Soundtrack: 60, Other: 40 };
-    const stacks = buildGenreStacks([jan], [200]);
-    const s = stacks[0];
-    expect(s.label).toBe('Jan');
-    expect(s.total).toBe(200);
-    expect(s.segments.map((seg) => [seg.name, seg.value, seg.color])).toEqual([
-      ['Pop', 100, LISTENING_RAMP[0]],
-      ['Soundtrack', 60, LISTENING_RAMP[1]],
-      ['Other', 40, LISTENING_OTHER_COLOR],
-    ]);
-  });
-
-  it('sets bar length to the play total, folding untagged plays into Other', () => {
-    // 100 tagged plays (Pop) but 500 total plays: bar = 500, Other = 400.
-    const [s] = buildGenreStacks([{ Pop: 100 }], [500]);
-    expect(s.total).toBe(500);
-    expect(s.segments).toEqual([
-      { name: 'Pop', value: 100, color: LISTENING_RAMP[0] },
-      { name: 'Other', value: 400, color: LISTENING_OTHER_COLOR },
-    ]);
-  });
-
-  it('never clips below the shown genre sum when totals lag the genre data', () => {
-    const genres: Record<string, number> = {};
-    for (let i = 0; i < LISTENING_RAMP.length + 2; i++) genres[`G${i}`] = 10 - i;
-    const genreSum = Object.values(genres).reduce((a, b) => a + b, 0);
-    const [s] = buildGenreStacks([genres], [0]); // total lags → falls back to genreSum
-    expect(s.total).toBe(genreSum);
-    expect(s.segments).toHaveLength(LISTENING_RAMP.length + 1); // ramp + Other
-    expect(s.segments.at(-1)?.name).toBe('Other');
-  });
-
-  it('returns 12 labeled months, empty where there is no data', () => {
-    const stacks = buildGenreStacks([], []);
-    expect(stacks).toHaveLength(12);
-    expect(stacks.every((s) => s.total === 0 && s.segments.length === 0)).toBe(true);
-    expect(stacks.map((s) => s.label)).toEqual([
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-    ]);
   });
 });
 

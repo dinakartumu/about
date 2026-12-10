@@ -1,0 +1,105 @@
+---
+/**
+ * Twelve-month rail: one button per month with a bar for that month's count.
+ * It is the log pages' month navigation.
+ *
+ * Coordination: a click dispatches raw
+ * `chart:selectMonth`; MonthYearHeader resolves it (toggling off on a second
+ * click) and dispatches `chart:setMonth`, which this rail listens to in order
+ * to mark the active month.
+ */
+interface Props {
+  counts: number[]; // length 12, calendar-indexed
+  monthsAvailable: number; // current year → months reached so far
+  noun: string; // plural, for the accessible label
+}
+const { counts, monthsAvailable, noun } = Astro.props;
+const ABBREV = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const peak = Math.max(1, ...counts);
+---
+<div class="rail" role="group" aria-label="Filter by month">
+  {ABBREV.map((label, i) => {
+    const count = counts[i] ?? 0;
+    const future = i >= monthsAvailable;
+    return (
+      <button
+        type="button"
+        class="month"
+        data-month={i}
+        aria-pressed="false"
+        disabled={future || count === 0}
+        aria-label={`${label}: ${count.toLocaleString('en-US')} ${noun}`}
+      >
+        <span class="bar" style={`--h:${Math.round((count / peak) * 100)}%`} aria-hidden="true"></span>
+        <span class="label" aria-hidden="true">{label}</span>
+      </button>
+    );
+  })}
+</div>
+
+<script>
+  for (const rail of document.querySelectorAll<HTMLElement>('.rail')) {
+    const buttons = Array.from(rail.querySelectorAll<HTMLButtonElement>('.month'));
+    for (const b of buttons) {
+      b.addEventListener('click', () => {
+        document.dispatchEvent(
+          new CustomEvent('chart:selectMonth', { detail: { month: Number(b.dataset.month) } })
+        );
+      });
+    }
+    document.addEventListener('chart:setMonth', (e) => {
+      const month = (e as CustomEvent).detail?.month as number | null;
+      rail.classList.toggle('has-selection', month != null);
+      for (const b of buttons) {
+        b.setAttribute('aria-pressed', String(month != null && Number(b.dataset.month) === month));
+      }
+    });
+  }
+</script>
+
+<style>
+  .rail {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 2px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .month {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: stretch;
+    gap: 0.4rem;
+    height: 4.75rem;
+    padding: 0 0 0.45rem;
+    background: none;
+    border: 0;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .month:disabled { cursor: default; opacity: 0.4; }
+  .bar {
+    display: block;
+    height: calc(var(--h) * 0.42);
+    min-height: 1px;
+    background: currentColor;
+    opacity: 0.45;
+    transition: opacity 0.15s, background-color 0.15s;
+  }
+  .month:not(:disabled):hover { color: var(--heading); }
+  .month:not(:disabled):hover .bar { opacity: 0.9; }
+  .month[aria-pressed='true'] { color: var(--accent-text); }
+  .month[aria-pressed='true'] .bar { opacity: 1; }
+  .has-selection .month[aria-pressed='false'] .bar { opacity: 0.2; }
+
+  @media (max-width: 34rem) {
+    .month { font-size: 0.56rem; letter-spacing: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bar { transition: none; }
+  }
+</style>

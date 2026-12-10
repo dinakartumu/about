@@ -1,0 +1,133 @@
+---
+/**
+ * A page for an older project that has no site of its own any more: what it
+ * was, and the screenshots that stood in for it on the first version of this
+ * site. Built for every entry in projects.json that carries a `slug`.
+ *
+ * Screens are shown in the shape they were captured: desktop pages one under
+ * another at full width, phone screens side by side.
+ */
+import Layout from '../../layouts/Layout.astro';
+import { groupsOf, hostOf, projects, type Project } from '../../lib/projects';
+
+export function getStaticPaths() {
+  return projects
+    .filter((p) => p.slug)
+    .map((p) => ({ params: { slug: p.slug }, props: { project: p } }));
+}
+
+const { project } = Astro.props as { project: Project };
+const groups = groupsOf(project);
+// The link preview shows the first desktop screenshot; a phone screen is too
+// tall for the wide card, so those pages fall back to the site's default.
+const cover = groups.find((g) => g.frame === 'web')?.shots[0];
+const preview = cover
+  ? { image: new URL(cover.src, Astro.site).href, imageWidth: cover.width, imageHeight: cover.height }
+  : {};
+---
+<Layout title={`${project.title} · Dinakar Tumu`} description={project.blurb} {...preview}>
+  <section class="container">
+    <p class="kicker"><a href="/projects">Projects</a> / <b>{project.title}</b></p>
+    <h1>
+      {project.logo && <img class="logo" src={project.logo} alt="" width="44" height="44" />}
+      {project.title}
+    </h1>
+    <p class="meta">
+      <span>{project.kind}</span>
+      <span>{project.year}</span>
+      {project.links?.map((l) => (
+        <a href={l.href} target="_blank" rel="noopener">{l.label ?? hostOf(l.href)} ↗</a>
+      ))}
+    </p>
+    <p class="blurb">{project.blurb}</p>
+    {project.story && (
+      <div class="story">
+        {project.story.map((para) => <p>{para}</p>)}
+      </div>
+    )}
+
+    {groups.map((group, g) => (
+      <Fragment>
+        {group.title && <h2 class="section-label">{group.title}</h2>}
+        <ul class:list={['shots', group.frame]} role="list">
+          {group.shots.map((shot, i) => (
+            <li>
+              <figure>
+                <img
+                  src={shot.src}
+                  alt={shot.alt}
+                  width={shot.width}
+                  height={shot.height}
+                  loading={g === 0 && i === 0 ? 'eager' : 'lazy'}
+                  decoding="async"
+                />
+                <figcaption>
+                  <span class="no">{String(i + 1).padStart(2, '0')}</span> {shot.caption}
+                </figcaption>
+              </figure>
+            </li>
+          ))}
+        </ul>
+      </Fragment>
+    ))}
+  </section>
+</Layout>
+
+<style>
+  .kicker a { color: var(--muted); }
+  .kicker a:hover { color: var(--heading); }
+  h1 { display: flex; align-items: center; gap: 0.9rem; margin: 0.6rem 0 0.5rem; }
+  .logo { width: 44px; height: 44px; border: 0; border-radius: 11px; object-fit: contain; background: none; }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 1.25rem;
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .meta a { color: var(--accent-text); }
+  .blurb { max-width: 40rem; margin: 1rem 0 0; font-size: 1.15rem; }
+  .story { max-width: 40rem; margin-top: 1rem; }
+  .story p { margin: 0 0 0.8rem; }
+
+  .shots {
+    display: grid;
+    gap: 2.5rem;
+    list-style: none;
+    margin: 2.5rem 0 0;
+    padding: 0;
+  }
+  .section-label + .shots { margin-top: 1.5rem;
+  }
+  .shots.phone {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.5rem;
+  }
+  figure { margin: 0; }
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--rule);
+    border-radius: 16px;
+    background: var(--surface);
+  }
+  .phone img { border-radius: 22px; }
+  figcaption {
+    margin-top: 0.7rem;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .no { color: var(--accent-text); margin-right: 0.4rem; }
+
+  @media (max-width: 48rem) {
+    .shots.phone { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>

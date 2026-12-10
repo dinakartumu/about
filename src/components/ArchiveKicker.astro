@@ -1,0 +1,44 @@
+---
+/**
+ * The catalogue line above a log page's title: a link back to the
+ * log index (/log), the four sections as a switcher with this one marked, and
+ * the year. The nav has a single Log entry, so this is how a visitor
+ * moves between sections.
+ */
+import { ARCHIVE_SECTIONS } from '../lib/archive';
+
+interface Props {
+  /** Section title as listed in ARCHIVE_SECTIONS. */
+  current: string;
+  year: number;
+}
+const { current, year } = Astro.props;
+---
+<nav class="kicker archive-kicker" aria-label="Log sections">
+  <a href="/log">Log</a>
+  <span aria-hidden="true">/</span>
+  <span class="sections">
+    {ARCHIVE_SECTIONS.map((s) => (
+      <a href={s.href} aria-current={s.title === current ? 'page' : undefined}>{s.title}</a>
+    ))}
+  </span>
+  <span aria-hidden="true">/</span>
+  <span>{year}</span>
+</nav>
+
+<style>
+  .archive-kicker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem 0.6rem;
+  }
+  .sections { display: inline-flex; flex-wrap: wrap; gap: 0.35rem 1rem; }
+  a { color: var(--muted); padding: 0.2rem 0; }
+  a:hover { color: var(--heading); }
+  a[aria-current='page'] {
+    color: var(--accent-text);
+    font-weight: 500;
+    border-bottom: 1px solid var(--accent);
+  }
+</style>

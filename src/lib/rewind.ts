@@ -37,6 +37,7 @@ export interface MonthRange {
 export interface ShapedImage {
   url: string;
   dominantColor: string;
+  accentColor: string | null; // second colour extracted from the artwork
 }
 
 export interface TopItem {
@@ -58,12 +59,18 @@ export interface RecentWatch {
   monthIndex: number; // 0..11 (UTC), for the month filter
   tmdbUrl: string | null;
   rewatch: boolean;
+  shortDate: string; // "Dec 31", for the ticket stub
+  director: string | null;
+  runtimeMin: number | null;
+  genres: string[];
+  tagline: string | null;
 }
 
 // Raw API shapes — only the fields we read.
 interface ApiImage {
   cdn_url: string;
   dominant_color: string | null; // null until color extraction has run
+  accent_color?: string | null;
 }
 
 interface ApiTopItem {
@@ -86,6 +93,10 @@ interface ApiWatchEntry {
     year: number | null;
     image: ApiImage | null;
     tmdb_id: number | null;
+    director?: string | null;
+    duration_min?: number | null;
+    genres?: string[] | null;
+    tagline?: string | null;
   };
   watched_at: string;
   user_rating: number | null;
@@ -217,7 +228,11 @@ const FALLBACK_DOMINANT_COLOR = '#1a1a1a';
 
 function shapeImage(image: ApiImage | null): ShapedImage | null {
   return image
-    ? { url: image.cdn_url, dominantColor: image.dominant_color ?? FALLBACK_DOMINANT_COLOR }
+    ? {
+        url: image.cdn_url,
+        dominantColor: image.dominant_color ?? FALLBACK_DOMINANT_COLOR,
+        accentColor: image.accent_color ?? null,
+      }
     : null;
 }
 
@@ -236,19 +251,27 @@ export function shapeTopList(json: ApiTopListResponse): TopItem[] {
 
 /** Narrow a /v1/watching/recent response to the fields the page renders. */
 export function shapeRecentWatches(json: ApiRecentWatchesResponse): RecentWatch[] {
-  return json.data.map((entry) => ({
-    title: entry.movie.title,
-    year: entry.movie.year,
-    image: shapeImage(entry.movie.image),
-    stars: starsFor(entry.user_rating),
-    rating: entry.user_rating != null ? entry.user_rating / 2 : null,
-    watchedDate: fmtWatchDate(entry.watched_at),
-    monthIndex: new Date(entry.watched_at).getUTCMonth(),
-    tmdbUrl: entry.movie.tmdb_id
-      ? `https://www.themoviedb.org/movie/${entry.movie.tmdb_id}`
-      : null,
-    rewatch: entry.rewatch,
-  }));
+  return json.data.map((entry) => {
+    const when = new Date(entry.watched_at);
+    return {
+      title: entry.movie.title,
+      year: entry.movie.year,
+      image: shapeImage(entry.movie.image),
+      stars: starsFor(entry.user_rating),
+      rating: entry.user_rating != null ? entry.user_rating / 2 : null,
+      watchedDate: fmtWatchDate(entry.watched_at),
+      monthIndex: when.getUTCMonth(),
+      tmdbUrl: entry.movie.tmdb_id
+        ? `https://www.themoviedb.org/movie/${entry.movie.tmdb_id}`
+        : null,
+      rewatch: entry.rewatch,
+      shortDate: `${MONTH_ABBREV[when.getUTCMonth()]} ${when.getUTCDate()}`,
+      director: entry.movie.director || null,
+      runtimeMin: entry.movie.duration_min || null,
+      genres: entry.movie.genres ?? [],
+      tagline: entry.movie.tagline || null,
+    };
+  });
 }
 
 export interface WatchedShow {
@@ -537,6 +560,8 @@ interface ApiRunningYearRollup {
 }
 
 interface ApiActivity {
+  id?: number;
+  strava_id?: number;
   name: string;
   sport_type: string; // Strava sport, e.g. "Run", "TrailRun", "Ride", "Walk"
   date: string;
@@ -645,6 +670,9 @@ export interface RunActivity {
   place: string | null; // "City, State" — whichever parts exist
   routePath: string | null; // 64x40 SVG path of the GPS route, null without one
   stravaUrl: string | null;
+  id: string; // Strava activity id — the key into the committed movement maps
+  sportType: string; // raw Strava sport, e.g. "TrailRun" — the filter key
+  shortDate: string; // "Dec 23", for a tile where the year is already known
 }
 
 /** Strava sport types where a min/mi pace is the natural figure. */
@@ -660,20 +688,26 @@ export function shapeActivities(json: ApiActivitiesResponse): RunActivity[] {
   if (!Array.isArray(json.data)) {
     throw new Error('running activities response has no data array');
   }
-  return json.data.map((a) => ({
-    name: a.name,
-    date: fmtDate(a.date),
-    monthIndex: new Date(a.date).getUTCMonth(),
-    distanceMi: a.distance_mi,
-    durationS: a.duration_s,
-    pace: a.pace,
-    calories: a.calories,
-    sport: sportLabel(a.sport_type),
-    isRun: RUN_SPORTS.has(a.sport_type),
-    place: [a.city, a.state].filter(Boolean).join(', ') || null,
-    routePath: a.polyline ? polylineToSvgPath(decodePolyline(a.polyline)) : null,
-    stravaUrl: a.strava_url,
-  }));
+  return json.data.map((a) => {
+    const when = new Date(a.date);
+    return {
+      name: a.name,
+      date: fmtDate(a.date),
+      monthIndex: when.getUTCMonth(),
+      distanceMi: a.distance_mi,
+      durationS: a.duration_s,
+      pace: a.pace,
+      calories: a.calories,
+      sport: sportLabel(a.sport_type),
+      isRun: RUN_SPORTS.has(a.sport_type),
+      place: [a.city, a.state].filter(Boolean).join(', ') || null,
+      routePath: a.polyline ? polylineToSvgPath(decodePolyline(a.polyline)) : null,
+      stravaUrl: a.strava_url,
+      id: String(a.strava_id ?? a.id ?? ''),
+      sportType: a.sport_type,
+      shortDate: `${MONTH_ABBREV[when.getUTCMonth()]} ${when.getUTCDate()}`,
+    };
+  });
 }
 
 // Below this a distance is display noise — gym sessions sometimes log a few
@@ -816,145 +850,9 @@ export function rewindFetch<T = unknown>(path: string): Promise<T> {
   return fetchCache.get(path) as Promise<T>;
 }
 
-// --- Listening chart + sparkline helpers -----------------------------------
-// Pure transforms feeding the stacked monthly chart and per-artist sparklines.
-// Kept here (not in the .astro component) so they're unit-tested.
-
-/**
- * Blue ramp for the stacked monthly chart, lightest (rank 1) to darkest. Eight
- * shades (Tailwind blue-200..blue-900); artists past the eighth roll into a
- * single darker "Other" segment. Matches the reference listening chart.
- */
-export const LISTENING_RAMP = [
-  '#bfdbfe',
-  '#93c5fd',
-  '#60a5fa',
-  '#3b82f6',
-  '#2563eb',
-  '#1d4ed8',
-  '#1e40af',
-  '#1e3a8a',
-] as const;
-
-/** Darker-than-the-ramp fill for the "Other" (long-tail) segment. */
-export const LISTENING_OTHER_COLOR = '#1e3a5f';
-
-/** A stacked-chart color palette: an 8-shade light→dark ramp + an Other fill. */
-export interface StackPalette {
-  ramp: readonly string[];
-  other: string;
-}
-
-export const LISTENING_PALETTE: StackPalette = {
-  ramp: LISTENING_RAMP,
-  other: LISTENING_OTHER_COLOR,
-};
-
-/** Trakt red — movies. */
-export const MOVIES_PALETTE: StackPalette = {
-  ramp: [
-    '#fbd2d4',
-    '#f5a0a4',
-    '#f06e74',
-    '#ed3c44',
-    '#ed1c24',
-    '#c4141b',
-    '#951015',
-    '#66090d',
-  ],
-  other: '#4d070a',
-};
-
-/** Swarm amber — places. */
-export const PLACES_PALETTE: StackPalette = {
-  ramp: [
-    '#ffeccc',
-    '#ffd699',
-    '#ffc266',
-    '#ffb84d',
-    '#ffa633',
-    '#e08a1e',
-    '#b36d13',
-    '#80490b',
-  ],
-  other: '#663a08',
-};
-
-/** Strava orange — activities. */
-export const ACTIVITIES_PALETTE: StackPalette = {
-  ramp: [
-    '#ffe2d4',
-    '#fdb999',
-    '#fc9366',
-    '#fc6e33',
-    '#fc4c02',
-    '#d63f02',
-    '#a63102',
-    '#732201',
-  ],
-  other: '#5c1b01',
-};
-
-export interface StackSegment {
-  name: string;
-  value: number;
-  color: string;
-}
-
-export interface StackMonth {
-  /** Short month name, "Jan".."Dec". */
-  label: string;
-  /** Total plays that month (0 → a "ghost" month with no data yet). */
-  total: number;
-  /** Top-artist segments (ramp-colored) plus an optional trailing "Other". */
-  segments: StackSegment[];
-}
-
-/**
- * Build the 12 stacked month rows from per-month GENRE counts. `monthlyGenres[m]`
- * is that month's genre→count map (0 = Jan .. 11 = Dec; undefined for months
- * with no data); `monthlyTotals[m]` is the month's actual play total.
- *
- * The BAR LENGTH is the play total (so bars are comparable to real scrobble
- * counts), stacked by that month's top `LISTENING_RAMP.length` genres (colored
- * by rank). The trailing "Other" segment fills the gap up to the play total —
- * folding in genres past the ramp, the API's own "Other" bucket, and any plays
- * with no genre tag at all (which is why a month's tagged genres can sum to far
- * less than its plays).
- */
-export function buildGenreStacks(
-  monthlyGenres: (Record<string, number> | undefined)[],
-  monthlyTotals: number[],
-  palette: StackPalette = LISTENING_PALETTE
-): StackMonth[] {
-  const { ramp, other: otherColor } = palette;
-  const topN = ramp.length;
-  const out: StackMonth[] = [];
-  for (let m = 0; m < 12; m++) {
-    const genres = monthlyGenres[m] ?? {};
-    // Rank named genres by count; the API's own "Other" bucket is folded into
-    // our trailing Other segment rather than competing for a ramp color.
-    const named = Object.entries(genres)
-      .filter(([name]) => name !== 'Other')
-      .sort((a, b) => b[1] - a[1]);
-    const top = named.slice(0, topN);
-    const segments: StackSegment[] = top.map(([name, value], i) => ({
-      name,
-      value,
-      color: ramp[i],
-    }));
-    const topSum = top.reduce((sum, [, v]) => sum + v, 0);
-    const genreSum = named.reduce((sum, [, v]) => sum + v, 0) + (genres['Other'] ?? 0);
-    // Bar length is the play total; never clip below the shown genre segments.
-    const total = Math.max(monthlyTotals[m] ?? 0, genreSum);
-    const otherValue = total - topSum;
-    if (otherValue > 0) {
-      segments.push({ name: 'Other', value: otherValue, color: otherColor });
-    }
-    out.push({ label: MONTH_ABBREV[m], total, segments });
-  }
-  return out;
-}
+// --- Listening sparkline helpers --------------------------------------------
+// Pure transforms feeding the per-artist sparklines. Kept here (not in the
+// .astro component) so they're unit-tested.
 
 /**
  * Per-artist monthly play series for sparklines. For each name, returns a

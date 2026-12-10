@@ -1,0 +1,70 @@
+---
+/**
+ * The log's front page: the four sections the nav's single Log entry
+ * stands for.
+ */
+import Layout from '../layouts/Layout.astro';
+import { ARCHIVE_SECTIONS } from '../lib/archive';
+---
+<Layout
+  title="Log · Dinakar Tumu"
+  description="Where Dinakar Tumu walked, what he watched and listened to, and where he went."
+>
+  <section class="container">
+    <h1>Log</h1>
+    <ol class="sections" role="list">
+      {ARCHIVE_SECTIONS.map((s, i) => (
+        <li>
+          <a href={s.href}>
+            <span class="no">{String(i + 1).padStart(2, '0')}</span>
+            <span class="name">{s.title}</span>
+            <span class="go" aria-hidden="true">→</span>
+          </a>
+        </li>
+      ))}
+    </ol>
+  </section>
+</Layout>
+
+<style>
+  .sections {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--rule);
+  }
+  .sections a {
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0.25rem 1.5rem;
+    padding: 1.6rem 0;
+    border-bottom: 1px solid var(--rule);
+    transition: padding-left 0.18s;
+  }
+  .sections a:hover { padding-left: 0.6rem; }
+  .no,
+  .go {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .name {
+    font-family: var(--serif);
+    font-size: clamp(1.9rem, 4.5vw, 3rem);
+    line-height: 1.05;
+    letter-spacing: -0.015em;
+    color: var(--heading);
+  }
+  .sections a:hover .name,
+  .sections a:hover .go { color: var(--accent-text); }
+
+  @media (max-width: 40rem) {
+    .sections a { grid-template-columns: 2rem minmax(0, 1fr) auto; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sections a { transition: none; }
+    .sections a:hover { padding-left: 0; }
+  }
+</style>

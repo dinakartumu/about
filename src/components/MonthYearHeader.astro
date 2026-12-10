@@ -1,17 +1,19 @@
 ---
+import ArchiveKicker from './ArchiveKicker.astro';
 /**
  * Shared header for the domain year pages (movies, places, activities): a
  * title plus an inline "N <noun> in [year ▾] showing [month ▾]" summary, mirror
  * of the listening header. The year select navigates; the month select and the
- * stacked chart drive one shared selection.
+ * month rail (MonthRail) drive one shared selection.
  *
- * Coordination: the chart dispatches raw `chart:selectMonth` on a bar click;
+ * Coordination: the rail dispatches raw `chart:selectMonth` on a bar click;
  * this header owns the selected-month state (toggling off on re-click), updates
  * the headline count from `countByMonth`, and dispatches the resolved
- * `chart:setMonth` that the chart (dimming) and the page (item filtering) both
+ * `chart:setMonth` that the rail (marking) and the page (item filtering) both
  * listen to.
  */
 interface Props {
+  /** Section name: the page title, and the marked entry in the switcher. */
   title: string;
   basePath: string; // e.g. "/movies"
   year: number;
@@ -63,7 +65,8 @@ const config = JSON.stringify({
 }).replace(/</g, '\\u003c');
 ---
 <section class="container head">
-  <h1>{title}</h1>
+  <ArchiveKicker current={title} year={year} />
+  <h1 class="display">{title}</h1>
   <p class="summary">
     <strong id="chart-count">{total.toLocaleString('en-US')}</strong>{' '}
     <span id="chart-noun">{noun(total)}</span> in{' '}
@@ -131,11 +134,10 @@ const config = JSON.stringify({
 </script>
 
 <style>
-  .container { max-width: 44rem; }
-  .head h1 { margin-bottom: 0.4rem; }
+  .head { padding-top: 1rem; }
   .summary {
     margin: 0;
-    font-size: 1rem;
+    font-size: 1.05rem;
     color: var(--muted);
   }
   .summary strong { color: var(--heading); font-weight: 600; }

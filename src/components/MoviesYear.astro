@@ -1,18 +1,29 @@
 ---
 /**
- * One movies year: inline year/month header, a monthly-watches chart stacked by
- * genre, and the poster grid. Rendered by /movies (current year) and
- * /movies/{year}. Clicking a chart bar (or the month dropdown) filters the grid
- * to that month; the header owns the selection and dims the other months.
+ * One cinema year. Rendered by /movies (current year) and /movies/{year}.
+ *
+ * The page is a screening diary rather than a poster wall. A marquee at the
+ * top features one screening — the latest by default — with its poster, the
+ * colours pulled from it, and whatever is known about the film. Under it runs
+ * a film strip of the year for browsing, and then the diary itself: one
+ * ticket per screening, typographic, newest first. Picking a frame or a
+ * ticket puts that screening on the marquee.
+ *
+ * Every screening is its own ticket; a rewatch is stamped, never merged.
+ * Director, runtime and tagline are missing for many films and are simply
+ * left off — nothing is invented to fill a ticket.
+ *
+ * Two filters narrow the strip and the diary: the month (owned by
+ * MonthYearHeader, which resolves rail clicks and its own dropdown into
+ * `chart:setMonth`) and the genre (owned here).
  *
  * A single wide trends probe — memoized across every movies page — supplies the
- * first year with a watch and the year navigation range. The grid shows the
- * complete year: /v1/watching/recent caps limit at 50 and returns no pagination
- * envelope, so the build walks page=1.. until a short page arrives.
+ * first year with a watch and the year navigation range. /v1/watching/recent
+ * caps limit at 50 and returns no pagination envelope, so the build walks
+ * page=1.. until a short page arrives.
  */
 import {
-  buildGenreStacks,
-  MOVIES_PALETTE,
+  fmtDuration,
   rewindFetch,
   shapeRecentWatches,
   shapeShows,
@@ -20,10 +31,10 @@ import {
   trendsFirstYear,
   wideTrendsPath,
   type RecentWatch,
-  type StackMonth,
   type WatchedShow,
 } from '../lib/rewind';
-import StackedMonthlyChart from './StackedMonthlyChart.astro';
+import { tuneColor } from '../lib/archive';
+import MonthRail from './MonthRail.astro';
 import MonthYearHeader from './MonthYearHeader.astro';
 
 type RecentJson = Parameters<typeof shapeRecentWatches>[0];
@@ -70,17 +81,6 @@ if (yearWatchCount > 0) {
 const countByMonth: number[] = new Array(12).fill(0);
 for (const w of watches) if (w.monthIndex >= 0 && w.monthIndex <= 11) countByMonth[w.monthIndex]++;
 
-type GenresJson = { data: { period: string; genres: Record<string, number>; total: number }[] };
-const genresJson = await rewindFetch<GenresJson>(`/v1/watching/genres?${yearQuery}&limit=8`);
-const monthlyGenres: (Record<string, number> | undefined)[] = new Array(12);
-for (const bucket of genresJson.data) {
-  if (!bucket.period.startsWith(`${year}-`)) continue;
-  const m = Number(bucket.period.slice(5, 7)) - 1;
-  if (m >= 0 && m <= 11) monthlyGenres[m] = bucket.genres;
-}
-
-const stacks: StackMonth[] = buildGenreStacks(monthlyGenres, countByMonth, MOVIES_PALETTE);
-const chartHasData = stacks.some((s) => s.total > 0);
 const monthsAvailable = year === currentYear ? now.getUTCMonth() + 1 : 12;
 
 // TV shows watched in this year (each carries the months it was watched, for
@@ -89,11 +89,70 @@ const shows: WatchedShow[] = shapeShows(
   await rewindFetch(`/v1/watching/watched-shows?${yearQuery}&limit=24`)
 );
 
-const linkAttrs = (link: string | null) =>
-  link ? { href: link, target: '_blank', rel: 'noopener' } : {};
+// Always a new tab: the script later fills in `href` for films picked after load.
+const linkAttrs = (link: string | null) => ({
+  ...(link ? { href: link } : {}),
+  target: '_blank',
+  rel: 'noopener',
+});
+
+// Screenings arrive newest first; number them in the order they happened.
+const screenings = watches.map((w, i) => ({
+  ...w,
+  no: watches.length - i,
+  edge: tuneColor(w.image?.dominantColor, w.title),
+  swatches: [w.image?.dominantColor, w.image?.accentColor].filter(
+    (c): c is string => typeof c === 'string'
+  ),
+  /** "2h 4m" when the runtime is known. */
+  runtime: w.runtimeMin ? fmtDuration(w.runtimeMin * 60) : null,
+}));
+const pad = (no: number) => String(no).padStart(String(watches.length).length, '0');
+const featured = screenings[0] ?? null;
+
+// Genre chips, most watched first.
+const genreCounts = new Map<string, number>();
+for (const w of watches) for (const g of w.genres) genreCounts.set(g, (genreCounts.get(g) ?? 0) + 1);
+const genres = [...genreCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+
+// Year figures. Hours only when most runtimes are known — a total over a
+// third of the films would read as the whole year's.
+const rated = watches.filter((w) => w.rating != null);
+const avgRating = rated.length
+  ? (rated.reduce((sum, w) => sum + (w.rating as number), 0) / rated.length).toFixed(1)
+  : null;
+const withRuntime = watches.filter((w) => w.runtimeMin);
+const hours =
+  watches.length > 0 && withRuntime.length / watches.length >= 0.8
+    ? Math.round(withRuntime.reduce((sum, w) => sum + (w.runtimeMin as number), 0) / 60)
+    : null;
+const rewatches = watches.filter((w) => w.rewatch).length;
+
+const n = (v: number) => v.toLocaleString('en-US');
+
+// What the marquee needs to show any screening the visitor picks.
+const island = JSON.stringify(
+  screenings.map((w) => ({
+    no: pad(w.no),
+    title: w.title,
+    year: w.year,
+    date: w.shortDate,
+    director: w.director,
+    runtime: w.runtime,
+    genres: w.genres,
+    tagline: w.tagline,
+    stars: w.stars,
+    rating: w.rating,
+    rewatch: w.rewatch,
+    poster: w.image?.url ?? null,
+    tint: w.image?.dominantColor ?? null,
+    swatches: w.swatches,
+    url: w.tmdbUrl,
+  }))
+).replace(/</g, '\\u003c');
 ---
 <MonthYearHeader
-  title="Movies"
+  title="Cinema"
   basePath="/movies"
   year={year}
   years={years}
@@ -104,186 +163,669 @@ const linkAttrs = (link: string | null) =>
   monthsAvailable={monthsAvailable}
 />
 
-<section class="container chart">
-  {chartHasData ? (
-    <div class="chart-card">
-      <StackedMonthlyChart
-        months={stacks}
-        caption="films"
-        ariaLabel={`Movies watched per month in ${year}, by genre`}
-      />
-    </div>
-  ) : (
-    <p class="muted no-data">No films in {year}.</p>
-  )}
-</section>
-
-<section class="container">
-  <h2>Watched · {year}</h2>
-  <ol class="grid" role="list">
-    {watches.map((m) => (
-      <li data-month={m.monthIndex}>
-        <a class="tile" {...linkAttrs(m.tmdbUrl)}>
-          {m.image ? (
-            <img
-              class="poster"
-              src={m.image.url}
-              alt=""
-              width="200"
-              height="300"
-              loading="lazy"
-              decoding="async"
-              style={`background:${m.image.dominantColor}`}
-            />
-          ) : (
-            <span class="poster fallback">
-              <span class="title">{m.title}</span>
-              {m.year !== null && <span class="sub muted">{m.year}</span>}
-            </span>
-          )}
-          {m.image && (
-            <span class="title">
-              {m.title}
-              {m.year !== null && <span class="muted"> ({m.year})</span>}
-            </span>
-          )}
-          {m.stars && m.rating != null && (
-            <span class="stars" role="img" aria-label={`Rated ${m.rating} out of 5`}>{m.stars}</span>
-          )}
-          <span class="sub muted">{m.watchedDate}{m.rewatch && ' · Rewatch'}</span>
-        </a>
-      </li>
-    ))}
-    {watches.length === 0 && <li class="empty muted">Nothing watched in {year}.</li>}
-  </ol>
-</section>
-
-{shows.length > 0 && (
+{watches.length === 0 && shows.length === 0 ? (
   <section class="container">
-    <h2>TV Shows · {year}</h2>
-    <ol class="grid tv-grid" role="list">
-      {shows.map((s) => (
-        <li data-months={s.months.join(',')}>
-          <a class="tile" {...linkAttrs(s.tmdbUrl)}>
-            {s.image ? (
-              <img
-                class="poster"
-                src={s.image.url}
-                alt=""
-                width="200"
-                height="300"
-                loading="lazy"
-                decoding="async"
-                style={`background:${s.image.dominantColor}`}
-              />
-            ) : (
-              <span class="poster fallback">
-                <span class="title">{s.title}</span>
-              </span>
-            )}
-            <span class="title">
-              {s.title}
-              {s.year !== null && <span class="muted"> ({s.year})</span>}
-            </span>
-            <span class="sub muted">{s.episodesWatched} of {s.totalEpisodes} episodes</span>
-          </a>
-        </li>
-      ))}
-    </ol>
+    <p class="muted nothing">Nothing watched in {year}.</p>
   </section>
+) : (
+  <div class="cinema" data-cinema>
+    {featured && (
+      <Fragment>
+        <section class="container summary-strip">
+          <dl class="figures">
+            <div>
+              <dt>Screenings</dt>
+              <dd>{n(watches.length)}</dd>
+            </div>
+            {hours !== null && (
+              <div>
+                <dt>Hours in the dark</dt>
+                <dd>{n(hours)}</dd>
+              </div>
+            )}
+            {avgRating && (
+              <div>
+                <dt>Average rating</dt>
+                <dd>
+                  {avgRating} <span class="muted">/ 5</span>
+                </dd>
+              </div>
+            )}
+            {genres[0] && (
+              <div>
+                <dt>Most watched</dt>
+                <dd>{genres[0][0]}</dd>
+              </div>
+            )}
+            <div>
+              <dt>Rewatches</dt>
+              <dd>{n(rewatches)}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="container">
+          <article class="marquee" style={`--tint:${featured.image?.dominantColor ?? 'transparent'}`}>
+            <div class="poster-wrap">
+              {featured.image ? (
+                <img class="poster" src={featured.image.url} alt="" width="240" height="360" decoding="async" />
+              ) : (
+                <img class="poster" alt="" width="240" height="360" decoding="async" hidden />
+              )}
+            </div>
+            <div class="bill">
+              <p class="kicker">
+                Screening No. <b data-f="no">{pad(featured.no)}</b> · <span data-f="date">{featured.shortDate}</span>
+                <span class="stamp" data-f="rewatch" hidden={!featured.rewatch}>Rewatch</span>
+              </p>
+              <h2 class="film" data-f="title" aria-live="polite">{featured.title}</h2>
+              <p class="credits" data-f="credits">
+                {[featured.year, featured.director, featured.runtime].filter(Boolean).join(' · ')}
+              </p>
+              <p class="tagline" data-f="tagline" hidden={!featured.tagline}>{featured.tagline}</p>
+              <p class="genres muted" data-f="genres">{featured.genres.join(' / ')}</p>
+              <p class="verdict">
+                <span class="stars" data-f="stars" role="img" aria-label={featured.rating != null ? `Rated ${featured.rating} out of 5` : undefined}>
+                  {featured.stars}
+                </span>
+                <span class="swatches" data-f="swatches" aria-hidden="true">
+                  {featured.swatches.map((c) => <i style={`background:${c}`}></i>)}
+                </span>
+                <a class="more" data-f="url" {...linkAttrs(featured.tmdbUrl)} hidden={!featured.tmdbUrl}>
+                  About the film ↗
+                </a>
+              </p>
+            </div>
+          </article>
+
+          <ol class="strip" role="list" aria-label={`Films watched in ${year}`}>
+            {screenings.map((w, i) => (
+              <li data-i={i} data-month={w.monthIndex} data-genres={w.genres.join('|')}>
+                <button
+                  type="button"
+                  class="cell"
+                  aria-pressed={i === 0 ? 'true' : 'false'}
+                  aria-label={`${w.title}, watched ${w.shortDate}`}
+                >
+                  {w.image ? (
+                    <img
+                      src={w.image.url}
+                      alt=""
+                      width="80"
+                      height="120"
+                      loading="lazy"
+                      decoding="async"
+                      style={`background:${w.image.dominantColor}`}
+                    />
+                  ) : (
+                    <span class="blank">{w.title}</span>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section class="container controls">
+          <MonthRail counts={countByMonth} monthsAvailable={monthsAvailable} noun="films" />
+          <div class="chips" role="group" aria-label="Filter by genre">
+            <button type="button" class="chip" data-genre="" aria-pressed="true">
+              All <span>{n(watches.length)}</span>
+            </button>
+            {genres.map(([genre, count]) => (
+              <button type="button" class="chip" data-genre={genre} aria-pressed="false">
+                {genre} <span>{n(count)}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section class="container">
+          <h2 class="section-label">Screening diary</h2>
+          <ol class="diary" role="list">
+            {screenings.map((w, i) => (
+              <li data-i={i} data-month={w.monthIndex} data-genres={w.genres.join('|')}>
+                <button
+                  type="button"
+                  class="ticket"
+                  style={`--edge:${w.edge}`}
+                  aria-pressed={i === 0 ? 'true' : 'false'}
+                  aria-label={[
+                    `${w.title}, screening ${w.no}, ${w.shortDate}`,
+                    w.rating != null ? `rated ${w.rating} out of 5` : null,
+                    w.rewatch ? 'rewatch' : null,
+                  ].filter(Boolean).join(', ') + '. Show on the marquee'}
+                >
+                  <span class="stub">
+                    <span class="mon">{w.shortDate.split(' ')[0]}</span>
+                    <span class="day">{w.shortDate.split(' ')[1]}</span>
+                    <span class="no">No. {pad(w.no)}</span>
+                  </span>
+                  <span class="body">
+                    <span class="title">
+                      {w.title}
+                      {w.year !== null && <span class="yr"> {w.year}</span>}
+                    </span>
+                    <span class="line muted">
+                      {[w.director, w.runtime, w.genres.slice(0, 2).join(' / ')].filter(Boolean).join(' · ')}
+                    </span>
+                    <span class="foot">
+                      {w.stars && <span class="stars">{w.stars}</span>}
+                      {w.rewatch && <span class="stamp">Rewatch</span>}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+          <p class="muted none" hidden>No screenings match this filter.</p>
+        </section>
+      </Fragment>
+    )}
+
+    {shows.length > 0 && (
+      <section class="container">
+        <h2 class="section-label">Serials</h2>
+        <ol class="serials" role="list">
+          {shows.map((s) => (
+            <li data-months={s.months.join(',')}>
+              <a class="serial" {...linkAttrs(s.tmdbUrl)}>
+                <span class="title">
+                  {s.title}
+                  {s.year !== null && <span class="yr"> {s.year}</span>}
+                </span>
+                <span class="reel" aria-hidden="true">
+                  <i style={`width:${s.totalEpisodes ? Math.min(100, Math.round((s.episodesWatched / s.totalEpisodes) * 100)) : 0}%`}></i>
+                </span>
+                <span class="eps muted">
+                  {s.episodesWatched} of {s.totalEpisodes} episodes
+                </span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </section>
+    )}
+
+    <script type="application/json" id="cinema-data" set:html={island} />
+  </div>
 )}
 
 <style>
-  .container { max-width: 44rem; }
+  .nothing { margin: 2rem 0; }
 
-  .chart { margin-top: 1.5rem; }
-  .chart-card {
-    background: var(--surface);
-    border-radius: 12px;
-    padding: 1.25rem 1rem 0.75rem;
+  /* --- Year figures ------------------------------------------------------ */
+  .summary-strip { margin-top: 2rem; }
+  .figures {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: 1.1rem 1.5rem;
+    margin: 0;
+    padding: 1.1rem 0;
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
   }
-  .no-data { margin: 1rem 0 0; }
+  .figures dt {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .figures dd {
+    margin: 0.15rem 0 0;
+    font-family: var(--serif);
+    font-size: clamp(1.4rem, 3vw, 2rem);
+    line-height: 1.15;
+    color: var(--heading);
+    font-variant-numeric: tabular-nums;
+  }
+  .figures dd .muted { font-size: 0.6em; }
 
-  h2 {
-    font-size: 0.8rem;
+  /* --- Marquee ----------------------------------------------------------- */
+  .marquee {
+    display: grid;
+    grid-template-columns: minmax(9rem, 15rem) minmax(0, 1fr);
+    gap: clamp(1.25rem, 4vw, 3rem);
+    align-items: center;
+    margin-top: 2.5rem;
+    padding: clamp(1.25rem, 3vw, 2.25rem);
+    border: 1px solid var(--rule);
+    /* The poster's own colour, washed across the bill. */
+    background:
+      linear-gradient(105deg, color-mix(in srgb, var(--tint) 26%, transparent), transparent 62%),
+      var(--paper);
+    transition: background 0.4s;
+  }
+  .poster {
+    display: block;
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+    background: var(--surface);
+    box-shadow: 0 1.2rem 2.5rem -1rem rgb(0 0 0 / 0.6);
+  }
+  .film {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    line-height: 1.02;
+    letter-spacing: -0.015em;
+    color: var(--heading);
+    margin: 0.6rem 0 0.7rem;
+    text-wrap: balance;
+  }
+  .credits {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+  .tagline {
+    margin: 1rem 0 0;
+    max-width: 34rem;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 1.15rem;
+    line-height: 1.4;
+  }
+  .genres { margin: 0.6rem 0 0; font-size: 0.9rem; }
+  .verdict {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 1.25rem;
+    margin: 1.4rem 0 0;
+  }
+  .stars { color: var(--accent-text); letter-spacing: 0.12em; }
+  .verdict .stars { font-size: 1.3rem; }
+  .swatches { display: inline-flex; gap: 0.25rem; }
+  /* :global — the script swaps in chips that carry no scope attribute. */
+  .swatches :global(i) {
+    display: block;
+    width: 1.5rem;
+    height: 1.5rem;
+    border: 1px solid var(--rule);
+  }
+  .more {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent-text);
+  }
+  .stamp {
+    display: inline-block;
+    margin-left: 0.6rem;
+    padding: 0.05rem 0.4rem;
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent-text);
+    border: 1px solid var(--accent);
+    transform: rotate(-3deg);
+  }
+
+  /* `display` above would otherwise beat the hidden attribute. */
+  .stamp[hidden] { display: none; }
+
+  /* --- Film strip -------------------------------------------------------- */
+  .strip {
+    display: flex;
+    gap: 0.35rem;
+    list-style: none;
+    margin: 1.25rem 0 0;
+    padding: 0.85rem 0.6rem;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    background-color: #050505;
+    /* Sprocket holes along both edges. */
+    background-image:
+      radial-gradient(circle, var(--bg) 0.16rem, transparent 0.18rem),
+      radial-gradient(circle, var(--bg) 0.16rem, transparent 0.18rem);
+    background-size: 0.9rem 0.6rem;
+    background-repeat: repeat-x;
+    background-position: 0 0.12rem, 0 calc(100% - 0.12rem);
+    border: 1px solid var(--rule);
+  }
+  .strip li { flex: 0 0 auto; scroll-snap-align: center; }
+  .strip li.hidden,
+  .diary li.hidden,
+  .serials li.hidden { display: none; }
+  .cell {
+    display: block;
+    width: 4.2rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    opacity: 0.55;
+    transition: opacity 0.15s, transform 0.15s;
+  }
+  .cell img,
+  .cell .blank {
+    display: block;
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+  }
+  .cell .blank {
+    padding: 0.3rem;
+    font-size: 0.55rem;
+    line-height: 1.2;
+    color: var(--muted);
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .cell:hover { opacity: 1; }
+  .cell[aria-pressed='true'] {
+    opacity: 1;
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  /* --- Controls ---------------------------------------------------------- */
+  .controls { margin-top: 3rem; }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1.25rem;
+  }
+  .chip {
+    font-family: var(--mono);
+    font-size: 0.72rem;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--muted);
-    margin: 2.5rem 0 1rem;
+    background: none;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    padding: 0.55rem 0.9rem;
+    min-height: 2.4rem;
+    cursor: pointer;
+  }
+  .chip span { opacity: 0.65; margin-left: 0.25rem; }
+  .chip:hover { color: var(--heading); border-color: var(--muted); }
+  .chip[aria-pressed='true'] {
+    color: var(--bg);
+    background: var(--heading);
+    border-color: var(--heading);
   }
 
-  .grid :global(li.hidden) { display: none; }
-  .grid {
+  /* --- Diary: one ticket per screening ---------------------------------- */
+  .diary {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+    gap: 0.75rem;
     list-style: none;
     margin: 0;
     padding: 0;
+  }
+  .ticket {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    gap: 1.5rem 1rem;
-  }
-
-  .tile { display: flex; flex-direction: column; }
-  a.tile[href]:hover .title { color: var(--accent); }
-
-  .poster {
+    grid-template-columns: 4.6rem minmax(0, 1fr);
     width: 100%;
-    aspect-ratio: 2 / 3;
-    height: auto;
-    object-fit: cover;
-    border-radius: 6px;
-    margin-bottom: 0.4rem;
+    height: 100%;
+    padding: 0;
+    font: inherit;
+    line-height: 1.4;
+    text-align: left;
+    color: inherit;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-left: 4px solid var(--edge);
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.15s;
   }
-
-  .fallback {
+  .ticket:hover { transform: translateY(-2px); }
+  .ticket[aria-pressed='true'] {
+    border-top-color: var(--accent);
+    border-right-color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+  .stub {
     display: flex;
     flex-direction: column;
-    justify-content: center;
     align-items: center;
-    gap: 0.25rem;
-    padding: 0.75rem;
-    text-align: center;
-    background: var(--surface);
+    justify-content: center;
+    padding: 0.8rem 0.4rem;
+    font-family: var(--mono);
+    text-transform: uppercase;
+    /* The tear line. */
+    border-right: 1px dashed var(--muted);
   }
-  .fallback .title { white-space: normal; }
-
-  .title {
+  .mon {
+    font-size: 0.66rem;
+    letter-spacing: 0.16em;
+    color: var(--muted);
+  }
+  .day {
+    font-family: var(--serif);
+    font-size: 1.9rem;
+    line-height: 1;
     color: var(--heading);
-    font-weight: 500;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  }
+  .no {
+    margin-top: 0.35rem;
+    font-size: 0.56rem;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+    padding: 0.8rem 0.9rem;
+  }
+  .title {
+    font-family: var(--serif);
+    font-size: 1.2rem;
+    line-height: 1.2;
+    color: var(--heading);
+  }
+  .yr {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  .line { font-size: 0.82rem; }
+  .foot {
+    display: flex;
+    align-items: center;
+    margin-top: auto;
+    padding-top: 0.35rem;
+    min-height: 1.6rem;
+  }
+  .foot .stars { font-size: 0.85rem; }
+  .none { margin: 1rem 0 0; }
+
+  /* --- Serials ----------------------------------------------------------- */
+  .serials {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--rule);
+  }
+  .serial {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(4rem, 1fr) auto;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  a.serial[href]:hover .title { color: var(--accent-text); }
+  .reel {
+    height: 3px;
+    background: var(--rule);
+  }
+  .reel i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+  }
+  .eps {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
     white-space: nowrap;
   }
 
-  .stars {
-    font-size: 0.85rem;
-    letter-spacing: 0.1em;
-    color: var(--heading);
+  @media (max-width: 40rem) {
+    .marquee { grid-template-columns: 6.5rem minmax(0, 1fr); align-items: start; }
+    .diary { grid-template-columns: 1fr; }
+    .serial { grid-template-columns: 1fr auto; }
+    .reel { display: none; }
   }
-
-  .sub { font-size: 0.85rem; }
-  .empty { padding: 0.55rem 0; }
+  @media (prefers-reduced-motion: reduce) {
+    .marquee, .cell, .ticket { transition: none; }
+    .ticket:hover { transform: none; }
+  }
 </style>
 
 <script>
-  // The header resolves month selection and dispatches `chart:setMonth`; filter
-  // the movie grid (one month per tile) and the TV grid (a show can span several
-  // months) to that month, showing all when null.
-  const tiles = Array.from(document.querySelectorAll<HTMLLIElement>('.grid > li[data-month]'));
-  const showTiles = Array.from(
-    document.querySelectorAll<HTMLLIElement>('.tv-grid > li[data-months]')
-  );
-  document.addEventListener('chart:setMonth', (e) => {
-    const month = (e as CustomEvent).detail?.month as number | null;
-    for (const li of tiles) {
-      const m = Number(li.getAttribute('data-month'));
-      li.classList.toggle('hidden', month != null && m !== month);
+  interface Screening {
+    no: string;
+    title: string;
+    year: number | null;
+    date: string;
+    director: string | null;
+    runtime: string | null;
+    genres: string[];
+    tagline: string | null;
+    stars: string;
+    rating: number | null;
+    rewatch: boolean;
+    poster: string | null;
+    tint: string | null;
+    swatches: string[];
+    url: string | null;
+  }
+
+  const root = document.querySelector<HTMLElement>('[data-cinema]');
+  const dataEl = document.getElementById('cinema-data');
+  if (root && dataEl?.textContent) {
+    const screenings: Screening[] = JSON.parse(dataEl.textContent);
+    const marquee = root.querySelector<HTMLElement>('.marquee');
+    const cells = Array.from(root.querySelectorAll<HTMLLIElement>('.strip > li'));
+    const tickets = Array.from(root.querySelectorAll<HTMLLIElement>('.diary > li'));
+    const serials = Array.from(root.querySelectorAll<HTMLLIElement>('.serials > li'));
+    const chips = Array.from(root.querySelectorAll<HTMLButtonElement>('.chip'));
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // --- The marquee shows whichever screening was picked -------------------
+    const field = (name: string) => marquee?.querySelector<HTMLElement>(`[data-f="${name}"]`) ?? null;
+    const show = (i: number, { reveal = false } = {}) => {
+      const s = screenings[i];
+      if (!s || !marquee) return;
+      marquee.style.setProperty('--tint', s.tint ?? 'transparent');
+      const poster = marquee.querySelector<HTMLImageElement>('.poster');
+      if (poster) {
+        poster.hidden = !s.poster;
+        if (s.poster) poster.src = s.poster;
+        else poster.removeAttribute('src');
+      }
+      const set = (name: string, text: string | null) => {
+        const el = field(name);
+        if (!el) return;
+        el.textContent = text ?? '';
+        if (name === 'tagline') el.hidden = !text;
+      };
+      set('no', s.no);
+      set('date', s.date);
+      set('title', s.title);
+      set('credits', [s.year, s.director, s.runtime].filter(Boolean).join(' · '));
+      set('tagline', s.tagline);
+      set('genres', s.genres.join(' / '));
+      set('stars', s.stars);
+      const stars = field('stars');
+      if (stars) {
+        if (s.rating != null) stars.setAttribute('aria-label', `Rated ${s.rating} out of 5`);
+        else stars.removeAttribute('aria-label');
+      }
+      const rewatch = field('rewatch');
+      if (rewatch) rewatch.hidden = !s.rewatch;
+      const swatches = field('swatches');
+      if (swatches) {
+        swatches.replaceChildren(
+          ...s.swatches.map((c) => {
+            const chip = document.createElement('i');
+            chip.style.background = c;
+            return chip;
+          })
+        );
+      }
+      const link = field('url') as HTMLAnchorElement | null;
+      if (link) {
+        link.hidden = !s.url;
+        if (s.url) link.href = s.url;
+      }
+
+      for (const li of [...cells, ...tickets]) {
+        li.querySelector('button')?.setAttribute('aria-pressed', String(Number(li.dataset.i) === i));
+      }
+      // Bring the frame into the strip's view only when it was picked from
+      // somewhere else and is off-screen — a frame the visitor just clicked is
+      // already under their pointer and must not slide away from it.
+      const cell = cells[i];
+      const strip = cell?.parentElement;
+      if (reveal && cell && strip) {
+        const left = cell.offsetLeft - strip.offsetLeft;
+        const offscreen =
+          left < strip.scrollLeft || left + cell.clientWidth > strip.scrollLeft + strip.clientWidth;
+        if (offscreen) {
+          strip.scrollTo({
+            left: left - strip.clientWidth / 2 + cell.clientWidth / 2,
+            behavior: reduced ? 'auto' : 'smooth',
+          });
+        }
+      }
+      if (reveal) marquee.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+    };
+
+    for (const li of cells) {
+      li.querySelector('button')?.addEventListener('click', () => show(Number(li.dataset.i)));
     }
-    for (const li of showTiles) {
-      const months = (li.getAttribute('data-months') || '')
-        .split(',')
-        .filter(Boolean)
-        .map(Number);
-      li.classList.toggle('hidden', month != null && !months.includes(month));
+    for (const li of tickets) {
+      li.querySelector('button')?.addEventListener('click', () =>
+        show(Number(li.dataset.i), { reveal: true })
+      );
     }
-  });
+
+    // --- Filters: month from the header, genre from the chips ---------------
+    let month: number | null = null;
+    let genre = '';
+    const apply = () => {
+      for (const li of [...cells, ...tickets]) {
+        const inMonth = month == null || Number(li.dataset.month) === month;
+        const inGenre = genre === '' || (li.dataset.genres ?? '').split('|').includes(genre);
+        li.classList.toggle('hidden', !(inMonth && inGenre));
+      }
+      // Shows carry the months they were watched in (0-11); genres don't apply.
+      for (const li of serials) {
+        const months = (li.dataset.months ?? '').split(',').filter(Boolean).map(Number);
+        li.classList.toggle('hidden', month != null && !months.includes(month));
+      }
+      const none = root.querySelector<HTMLElement>('.diary + .none');
+      if (none) none.hidden = tickets.some((li) => !li.classList.contains('hidden'));
+    };
+    document.addEventListener('chart:setMonth', (e) => {
+      month = ((e as CustomEvent).detail?.month as number | null) ?? null;
+      apply();
+    });
+    for (const chip of chips) {
+      chip.addEventListener('click', () => {
+        genre = chip.dataset.genre ?? '';
+        for (const c of chips) c.setAttribute('aria-pressed', String(c === chip));
+        apply();
+      });
+    }
+  }
 </script>
