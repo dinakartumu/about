@@ -1,3 +1,22 @@
+/* Allo by Josh Puckett (SIL Open Font License, see ../fonts/OFL.txt), cut
+   down for this site: Latin, Latin Extended and common symbols; roundness
+   fixed at 0; weights 300-700 with the optical-size axis kept. Only the
+   regular-weight oblique is included; bolder italics are synthesised. */
+@font-face {
+  font-family: 'Allo';
+  src: url('../fonts/AlloVariable.woff2') format('woff2');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Allo';
+  src: url('../fonts/Allo-Oblique.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
 :root {
   --bg: #0c0c0d;
   --surface: #161618;
@@ -10,15 +29,16 @@
   --accent-text: var(--accent);
   --heading: #fff;
   --content-width: 72rem;
-  /* Archive pages: hairlines, a raised paper surface, and two system type
-     stacks (no web fonts) for display titles and catalogue metadata. */
+  /* Hairlines, a raised paper surface, and the two type stacks: Allo
+     (self-hosted, below) for everything, and the system mono for small
+     labels and catalogue metadata. */
   --rule: #2b2b2f;
   --paper: #1b1a18;
-  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', ui-serif, Georgia, serif;
+  --sans: 'Allo', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
   color-scheme: dark;
   /* One typeface for titles and body; small labels use --mono. */
-  font-family: var(--serif);
+  font-family: var(--sans);
 }
 
 :root[data-theme='light'] {
@@ -40,7 +60,6 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  /* The serif reads smaller than a sans at the same size. */
   font-size: 1.0625rem;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
@@ -49,9 +68,9 @@ body {
 a { color: var(--text); text-decoration: none; }
 a:hover { color: var(--accent-text); }
 
-/* Every heading is set in the archive serif, at regular weight. */
+/* Every heading is set in Allo, at regular weight. */
 h1, h2, h3 {
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-weight: 400;
   line-height: 1.15;
   letter-spacing: -0.01em;
@@ -86,7 +105,7 @@ img { display: block; max-width: 100%; height: auto; }
 
 main h1.display,
 .display {
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-weight: 400;
   font-size: clamp(2.25rem, 6vw, 4.25rem);
   line-height: 1.02;

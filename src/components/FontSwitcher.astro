@@ -3,8 +3,18 @@
 // trying typefaces on the real pages. The choice is kept in localStorage so it
 // survives navigation. Google-hosted fonts load on demand; nothing here ships
 // in the production build.
-const fonts: [label: string, stack: string, google?: string][] = [
-  ['Iowan Old Style (current)', "'Iowan Old Style', 'Palatino Linotype', Palatino, serif"],
+// The site's own Allo has roundness fixed at 0, so the rounded preview loads
+// the full font from a CDN under another family name.
+const ALLO_FULL = 'data:text/css,' + encodeURIComponent(
+  "@font-face{font-family:'Allo Full';font-weight:100 900;" +
+    "src:url(https://cdn.jsdelivr.net/npm/allo-font@1.2.4/fonts/webfonts/AlloVariable.woff2) format('woff2')}",
+);
+// The third field is a Google Fonts family spec, or a full stylesheet URL;
+// the fourth sets font-variation-settings (e.g. Allo's roundness axis).
+const fonts: [label: string, stack: string, source?: string, axes?: string][] = [
+  ['Allo (current)', "'Allo', sans-serif"],
+  ['Iowan Old Style', "'Iowan Old Style', 'Palatino Linotype', Palatino, serif"],
+  ['Allo, rounded', "'Allo Full', sans-serif", ALLO_FULL, "'ROND' 100"],
   ['Charter', "Charter, 'Bitstream Charter', serif"],
   ['Palatino', "Palatino, 'Palatino Linotype', serif"],
   ['Baskerville', 'Baskerville, serif'],
@@ -36,8 +46,8 @@ const fonts: [label: string, stack: string, google?: string][] = [
 <div id="font-switcher" aria-label="Font preview (local only)">
   <button type="button" data-step="-1" aria-label="Previous font">‹</button>
   <select aria-label="Font">
-    {fonts.map(([label, stack, google]) => (
-      <option value={stack} data-google={google ?? ''}>{label}</option>
+    {fonts.map(([label, stack, source, axes]) => (
+      <option value={stack} data-source={source ?? ''} data-axes={axes ?? ''}>{label}</option>
     ))}
   </select>
   <button type="button" data-step="1" aria-label="Next font">›</button>
@@ -55,27 +65,31 @@ const fonts: [label: string, stack: string, google?: string][] = [
     const out = box.querySelector('output');
     const KEY = 'font-preview';
 
-    function load(google) {
-      if (!google || document.querySelector(`link[data-font="${google}"]`)) return;
+    function load(source) {
+      if (!source || document.querySelector(`link[data-font="${source}"]`)) return;
       const link = document.createElement('link');
       link.rel = 'stylesheet';
-      link.dataset.font = google;
-      link.href = `https://fonts.googleapis.com/css2?family=${google}&display=swap`;
+      link.dataset.font = source;
+      link.href = /^(https|data):/.test(source)
+        ? source
+        : `https://fonts.googleapis.com/css2?family=${source}&display=swap`;
       document.head.appendChild(link);
     }
 
     function apply() {
       const opt = select.selectedOptions[0];
-      load(opt.dataset.google);
-      document.documentElement.style.setProperty('--serif', select.value);
+      load(opt.dataset.source);
+      document.body.style.fontVariationSettings = opt.dataset.axes || '';
+      document.documentElement.style.setProperty('--sans', select.value);
       document.body.style.fontSize = `${range.value}px`;
       out.textContent = `${range.value}px`;
-      localStorage.setItem(KEY, JSON.stringify({ font: select.selectedIndex, size: range.value }));
+      localStorage.setItem(KEY, JSON.stringify({ font: opt.text, size: range.value }));
     }
 
     const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (saved) {
-      select.selectedIndex = saved.font;
+      const i = [...select.options].findIndex((o) => o.text === saved.font);
+      if (i >= 0) select.selectedIndex = i;
       range.value = saved.size;
     }
     apply();
