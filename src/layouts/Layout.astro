@@ -3,6 +3,8 @@ import Nav from '../components/Nav.astro';
 import Footer from '../components/Footer.astro';
 import FontSwitcher from '../components/FontSwitcher.astro';
 import '../styles/global.css';
+// Preloaded so text doesn't swap from the fallback font after first paint.
+import alloUrl from '../fonts/AlloVariable.woff2?url';
 
 interface Props {
   title: string;
@@ -80,6 +82,7 @@ const twitterCard = image && imageWidth !== imageHeight ? 'summary_large_image' 
       })();
     </script>
     {ldBlocks.map((block) => <script type="application/ld+json" is:inline set:html={ldJson(block)} />)}
+    <link rel="preload" href={alloUrl} as="font" type="font/woff2" crossorigin />
     <title>{title}</title>
   </head>
   <body>
