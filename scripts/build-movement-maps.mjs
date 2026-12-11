@@ -36,6 +36,7 @@ import path from 'node:path';
 import 'dotenv/config';
 import { decodePolyline } from '../src/lib/walk-map.ts';
 import {
+  distanceKm,
   cityBox,
   clusterPlaces,
   fallbackPlaceName,
@@ -64,26 +65,72 @@ const MAX_MAPS = 12;
 // under Chinatown.
 const PLACE_REACH_KM = 6;
 
-// Strava files some walks under a neighbourhood or suburb rather than the city.
-// Treat these as the city, both for grouping and for the name a group gets.
+// Strava files many walks under a neighbourhood, suburb or village rather than
+// the place anyone would name. Treat these as that place, both for grouping and
+// for the name a group gets.
 const CITY_ALIASES = {
+  // San Francisco neighbourhoods
   Chinatown: 'San Francisco',
   'Mission District': 'San Francisco',
   'Noe Valley': 'San Francisco',
   Parkside: 'San Francisco',
+  // New York neighbourhoods
   "Hell's Kitchen": 'New York',
   'East Village': 'New York',
+  'Financial District': 'New York',
+  // San Diego neighbourhoods
+  'Mira Mesa': 'San Diego',
+  'La Jolla': 'San Diego',
+  // Sonoma, filed under a village outside it
+  'Agua Caliente': 'Sonoma',
+  // New Orleans, across the river
+  Harvey: 'New Orleans',
+  // Chennai neighbourhoods
   Kotivakkam: 'Chennai',
   Palavakkam: 'Chennai',
   Chetput: 'Chennai',
+  // Bengaluru neighbourhoods
   'Electronic City Phase I': 'Bengaluru',
   Yelahanka: 'Bengaluru',
+  // Hyderabad neighbourhoods
+  Kukatpally: 'Hyderabad',
+  Serilingampalle: 'Hyderabad',
+  // Delhi
+  'Saiyad-ul-ajaib': 'Delhi',
+  // Chandigarh, filed under a village on its edge
+  Balaungi: 'Chandigarh',
   'North Guwāhāti': 'Guwahati',
+  // Goa's towns, one trip
   Mapusa: 'Goa',
   Calangute: 'Goa',
   Panjim: 'Goa',
+  // Trips filed under the nearest village
+  Kamalāpuram: 'Hampi',
+  Kalpatta: 'Wayanad',
+  Madikeri: 'Coorg',
+  Virajpet: 'Coorg',
+  Kunnummal: 'Kozhikode',
+  // The photoset's spelling
+  Dharamsala: 'Dharamshala',
 };
-const cityOfActivity = (a) => (a.city ? CITY_ALIASES[a.city] ?? a.city : null);
+
+// Walks Strava gave no city at all, named by where they start.
+const UNLABELLED_PLACES = [
+  { name: 'Yosemite', at: [37.75, -119.59], km: 25 },
+  { name: 'Mammoth Lakes', at: [37.63, -119.0], km: 25 },
+];
+
+/** The place a walk belongs to, as people would name it; null when unknown. */
+const cityOfActivity = (a, start) => {
+  if (a.city) return CITY_ALIASES[a.city] ?? a.city;
+  const spot = start && UNLABELLED_PLACES.find((p) => distanceKm(p.at, start) <= p.km);
+  return spot?.name ?? null;
+};
+/** Grouping key: the place plus its state, so Newark NJ never joins Newark CA. */
+const placeKey = (a, start) => {
+  const city = cityOfActivity(a, start);
+  return city ? `${city}|${a.state ?? ''}` : null;
+};
 
 const { values: opts, positionals } = parseArgs({
   allowPositionals: true,
@@ -165,13 +212,13 @@ for (const year of allYears) {
   for (const r of ofYear) tiles[r.id] = tilePath(r.segments);
 
   const visible = ofYear.filter((r) => r.segments.length > 0);
-  const clusters = clusterPlaces(visible.map((r) => ({ at: r.segments[0][0], label: cityOfActivity(r.activity), route: r })), PLACE_REACH_KM)
+  const clusters = clusterPlaces(visible.map((r) => ({ at: r.segments[0][0], label: placeKey(r.activity, r.points[0]), route: r })), PLACE_REACH_KM)
     .map((members) => {
       const routes = members.map((m) => m.route);
       return {
         routes,
         miles: routes.reduce((sum, r) => sum + (r.activity.distance_mi || 0), 0),
-        title: placeName(routes.map((r) => ({ city: cityOfActivity(r.activity), state: r.activity.state ?? null }))),
+        title: placeName(routes.map((r) => ({ city: cityOfActivity(r.activity, r.points[0]), state: r.activity.state ?? null }))),
       };
     })
     .filter((c) => c.routes.length >= MIN_ROUTES && c.miles >= MIN_MILES)
@@ -190,7 +237,7 @@ for (const year of allYears) {
     // later, smaller one is named for its cities instead.
     let title = cluster.title;
     if (usedTitles.has(title)) {
-      title = fallbackPlaceName(cluster.routes.map((r) => ({ city: cityOfActivity(r.activity) })), title);
+      title = fallbackPlaceName(cluster.routes.map((r) => ({ city: cityOfActivity(r.activity, r.points[0]) })), title);
     }
     usedTitles.add(title);
     const base = slugify(title) || 'elsewhere';
