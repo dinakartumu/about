@@ -3,7 +3,8 @@
  * Generate the movement page's map data, one pair of files per year.
  *
  * For each year: take every GPS activity, cut away the ground near the places
- * routes habitually start from, group what is left into cities, and write
+ * routes habitually start from in the cities lived in now (Bengaluru, Hyderabad,
+ * Chennai, Ongole), group what is left into cities, and write
  *
  *   src/data/movement-maps/<year>.json   cities and gallery silhouettes, read
  *                                        by the page at build time
@@ -193,7 +194,20 @@ console.log(`${activities.size} activities, ${routed.length} with a route`);
 // --- hidden zones, from all of history -----------------------------------------
 const endpoints = routed.flatMap((r) => [r.points[0], r.points[r.points.length - 1]]);
 // Ten endpoints is five out-and-back trips from one spot: a habit, not a visit.
-const zones = findAnchors(endpoints, 0.3, 10).map((anchor) => zoneFor(anchor, salt));
+// Only the cities lived in now get hidden zones; every other route, the US
+// years included, is drawn in full. A zone is kept when its anchor falls in one
+// of these areas, and it trims any route that passes through it, whatever city
+// Strava filed the route under.
+const PRIVATE_AREAS = [
+  { name: 'Bengaluru', at: [12.97, 77.59], km: 45 },
+  { name: 'Hyderabad', at: [17.39, 78.49], km: 40 },
+  { name: 'Chennai', at: [13.05, 80.22], km: 40 },
+  { name: 'Ongole', at: [15.5, 80.05], km: 30 },
+];
+const isPrivate = (at) => PRIVATE_AREAS.some((area) => distanceKm(area.at, at) <= area.km);
+const zones = findAnchors(endpoints, 0.3, 10)
+  .filter(isPrivate)
+  .map((anchor) => zoneFor(anchor, salt));
 console.log(`${zones.length} habitual start/end places hidden`);
 
 for (const r of routed) r.segments = trimRoute(r.points, zones);
