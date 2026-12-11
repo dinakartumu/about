@@ -1,0 +1,125 @@
+---
+// Local-preview only (rendered when import.meta.env.DEV): a small panel for
+// trying typefaces on the real pages. The choice is kept in localStorage so it
+// survives navigation. Google-hosted fonts load on demand; nothing here ships
+// in the production build.
+const fonts: [label: string, stack: string, google?: string][] = [
+  ['Iowan Old Style (current)', "'Iowan Old Style', 'Palatino Linotype', Palatino, serif"],
+  ['Charter', "Charter, 'Bitstream Charter', serif"],
+  ['Palatino', "Palatino, 'Palatino Linotype', serif"],
+  ['Baskerville', 'Baskerville, serif'],
+  ['Hoefler Text', "'Hoefler Text', serif"],
+  ['Georgia', 'Georgia, serif'],
+  ['Newsreader', "'Newsreader', serif", 'Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400'],
+  ['Source Serif 4', "'Source Serif 4', serif", 'Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;1,8..60,400'],
+  ['Literata', "'Literata', serif", 'Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400'],
+  ['Fraunces', "'Fraunces', serif", 'Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,400'],
+  ['EB Garamond', "'EB Garamond', serif", 'EB+Garamond:ital,wght@0,400;0,500;1,400'],
+  ['Cormorant Garamond', "'Cormorant Garamond', serif", 'Cormorant+Garamond:ital,wght@0,400;0,500;1,400'],
+  ['Spectral', "'Spectral', serif", 'Spectral:ital,wght@0,400;0,500;1,400'],
+  ['Vollkorn', "'Vollkorn', serif", 'Vollkorn:ital,wght@0,400;0,500;1,400'],
+  ['Alegreya', "'Alegreya', serif", 'Alegreya:ital,wght@0,400;0,500;1,400'],
+  ['Crimson Pro', "'Crimson Pro', serif", 'Crimson+Pro:ital,wght@0,400;0,500;1,400'],
+  ['Libre Caslon Text', "'Libre Caslon Text', serif", 'Libre+Caslon+Text:ital,wght@0,400;1,400'],
+  ['Libre Baskerville', "'Libre Baskerville', serif", 'Libre+Baskerville:ital,wght@0,400;1,400'],
+  ['Lora', "'Lora', serif", 'Lora:ital,wght@0,400;0,500;1,400'],
+  ['Gelasio', "'Gelasio', serif", 'Gelasio:ital,wght@0,400;0,500;1,400'],
+  ['PT Serif', "'PT Serif', serif", 'PT+Serif:ital,wght@0,400;1,400'],
+  ['Besley', "'Besley', serif", 'Besley:ital,wght@0,400;0,500;1,400'],
+  ['Young Serif', "'Young Serif', serif", 'Young+Serif'],
+  ['Instrument Serif', "'Instrument Serif', serif", 'Instrument+Serif:ital@0;1'],
+  ['Inter (sans)', "'Inter', sans-serif", 'Inter:ital,opsz,wght@0,14..32,400;0,14..32,500;1,14..32,400'],
+  ['Geist (sans)', "'Geist', sans-serif", 'Geist:wght@400;500'],
+];
+---
+
+<div id="font-switcher" aria-label="Font preview (local only)">
+  <button type="button" data-step="-1" aria-label="Previous font">‹</button>
+  <select aria-label="Font">
+    {fonts.map(([label, stack, google]) => (
+      <option value={stack} data-google={google ?? ''}>{label}</option>
+    ))}
+  </select>
+  <button type="button" data-step="1" aria-label="Next font">›</button>
+  <label>
+    Size <input type="range" min="15" max="21" step="0.5" value="17" aria-label="Body text size" />
+    <output>17px</output>
+  </label>
+</div>
+
+<script is:inline>
+  (() => {
+    const box = document.getElementById('font-switcher');
+    const select = box.querySelector('select');
+    const range = box.querySelector('input');
+    const out = box.querySelector('output');
+    const KEY = 'font-preview';
+
+    function load(google) {
+      if (!google || document.querySelector(`link[data-font="${google}"]`)) return;
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.dataset.font = google;
+      link.href = `https://fonts.googleapis.com/css2?family=${google}&display=swap`;
+      document.head.appendChild(link);
+    }
+
+    function apply() {
+      const opt = select.selectedOptions[0];
+      load(opt.dataset.google);
+      document.documentElement.style.setProperty('--serif', select.value);
+      document.body.style.fontSize = `${range.value}px`;
+      out.textContent = `${range.value}px`;
+      localStorage.setItem(KEY, JSON.stringify({ font: select.selectedIndex, size: range.value }));
+    }
+
+    const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (saved) {
+      select.selectedIndex = saved.font;
+      range.value = saved.size;
+    }
+    apply();
+
+    select.addEventListener('change', apply);
+    range.addEventListener('input', apply);
+    box.querySelectorAll('button').forEach((b) =>
+      b.addEventListener('click', () => {
+        const n = select.options.length;
+        select.selectedIndex = (select.selectedIndex + Number(b.dataset.step) + n) % n;
+        apply();
+      }),
+    );
+  })();
+</script>
+
+<style>
+  #font-switcher {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border: 1px solid #cb7e33;
+    border-radius: 8px;
+    background: rgba(20, 20, 20, 0.92);
+    color: #eee;
+    font: 12px ui-monospace, Menlo, monospace;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+  }
+  #font-switcher select,
+  #font-switcher button {
+    font: inherit;
+    color: inherit;
+    background: #2a2a2a;
+    border: 1px solid #444;
+    border-radius: 4px;
+    padding: 3px 6px;
+  }
+  #font-switcher button { cursor: pointer; padding: 3px 9px; }
+  #font-switcher label { display: flex; align-items: center; gap: 6px; margin-left: 6px; }
+  #font-switcher input { width: 90px; accent-color: #cb7e33; }
+  #font-switcher output { min-width: 3.5em; }
+</style>

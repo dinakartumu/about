@@ -261,14 +261,13 @@ const plural = (v: number, one: string, many: string) => `${n(v)} ${v === 1 ? on
             Chapters <span class="period">{panel.label}</span>
           </h2>
           <ol class="chapters" role="list">
-            {panel.chapters.filter((c) => c.venues.length > 0 || c.photoset).map((c, i) => (
+            {panel.chapters.filter((c) => c.venues.length > 0 || c.photoset).map((c) => (
               <li
                 class="chapter"
                 id={c.anchor}
                 style={`--hue:${c.hue}`}
               >
                 <header>
-                  <span class="chapter-no">{String(i + 1).padStart(2, '0')}</span>
                   <h3>{c.name}</h3>
                   <span class="chapter-count">{plural(c.count, 'check-in', 'check-ins')}</span>
                 </header>
@@ -457,12 +456,6 @@ const plural = (v: number, one: string, many: string) => `${n(v)} ${v === 1 ? on
     display: flex;
     align-items: baseline;
     gap: 0.75rem;
-  }
-  .chapter-no {
-    font-family: var(--mono);
-    font-size: 0.7rem;
-    letter-spacing: 0.1em;
-    color: hsl(var(--hue) 48% 62%);
   }
   .chapter h3 {
     flex: 1;
