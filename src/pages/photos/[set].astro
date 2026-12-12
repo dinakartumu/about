@@ -6,6 +6,7 @@ import { photoUrl } from '../../lib/images';
 import { layOutSections } from '../../lib/photo-layout';
 import { setDescription, setJsonLd } from '../../lib/photo-seo';
 import WalkMap from '../../components/WalkMap.astro';
+import Soundtrack from '../../components/Soundtrack.astro';
 import PhotoViewer from '../../components/lightbox/PhotoViewer';
 
 export async function getStaticPaths() {
@@ -72,6 +73,8 @@ const lightboxItems = photos.map((p) => ({
     ))}
 
     {walkMap && <WalkMap map={walkMap} />}
+
+    <Soundtrack taken={photos.map((p) => p.exif?.taken)} />
   </article>
 
   <PhotoViewer client:load items={lightboxItems} />

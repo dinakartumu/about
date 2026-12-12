@@ -1,0 +1,153 @@
+---
+/**
+ * What was playing while a photo set was made: the most-played albums and
+ * songs from Last.fm (via Rewind) over the set's windows — the whole trip
+ * when it was short, only the photo days when it was spread out (see
+ * lib/soundtrack.ts). Fetched at build time; renders nothing when there
+ * were no plays.
+ */
+import { rewindFetch, shapeTopList, type TopItem } from '../lib/rewind';
+import { mergeTop, soundtrackWindows } from '../lib/soundtrack';
+
+interface Props {
+  taken: (string | undefined)[];
+}
+
+const ALBUMS = 6;
+const TRACKS = 10;
+// Per-window depth when several windows are merged, so an album that is
+// second on many days still outranks one that topped a single day.
+const PER_WINDOW = 25;
+
+type TopListJson = Parameters<typeof shapeTopList>[0];
+
+const windows = soundtrackWindows(Astro.props.taken);
+const single = windows.length === 1;
+
+async function top(kind: 'albums' | 'tracks', limit: number): Promise<TopItem[]> {
+  const lists: TopItem[][] = [];
+  // Sequential: rewindFetch paces itself against the API's rate window.
+  for (const w of windows) {
+    const q = `from=${encodeURIComponent(w.from)}&to=${encodeURIComponent(w.to)}`;
+    const json = await rewindFetch<TopListJson>(`/v1/listening/top/${kind}?${q}&limit=${single ? limit : PER_WINDOW}`);
+    lists.push(shapeTopList(json));
+  }
+  return mergeTop(lists, limit);
+}
+
+const albums = windows.length ? await top('albums', ALBUMS) : [];
+const tracks = windows.length ? await top('tracks', TRACKS) : [];
+
+const fmt = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const note = single
+  ? windows[0].from.slice(0, 10) === windows[0].to.slice(0, 10)
+    ? `Most played on ${fmt(windows[0].from)}, the day these photos were taken.`
+    : `Most played between ${fmt(windows[0].from)} and ${fmt(windows[0].to)}, while these photos were taken.`
+  : `Most played on the ${windows.length} days these photos were taken.`;
+
+const plays = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'play' : 'plays'}`;
+const linkAttrs = (link: string | null) =>
+  link ? { href: link, target: '_blank', rel: 'noopener' } : {};
+---
+{(albums.length > 0 || tracks.length > 0) && (
+  <section class="soundtrack" aria-labelledby="soundtrack-heading">
+    <h2 id="soundtrack-heading">Soundtrack</h2>
+    <p class="note">{note}</p>
+
+    {albums.length > 0 && (
+      <ol class="albums" role="list">
+        {albums.map((a) => (
+          <li>
+            <a {...linkAttrs(a.link)} title={`${a.name} — ${a.detail} · ${plays(a.playcount)}`}>
+              <span class="cover" style={`background:${a.image?.dominantColor ?? 'var(--surface)'}`}>
+                {a.image && <img src={a.image.url} alt="" width="300" height="300" loading="lazy" decoding="async" />}
+              </span>
+              <span class="name">{a.name}</span>
+              <span class="sub">{a.detail}</span>
+            </a>
+          </li>
+        ))}
+      </ol>
+    )}
+
+    {tracks.length > 0 && (
+      <ol class="tracks" role="list">
+        {tracks.map((t) => (
+          <li>
+            <a class="row" {...linkAttrs(t.link)}>
+              <span class="meta">
+                <span class="name">{t.name}</span>
+                <span class="sub">{t.detail}</span>
+              </span>
+              <span class="plays">{plays(t.playcount)}</span>
+            </a>
+          </li>
+        ))}
+      </ol>
+    )}
+  </section>
+)}
+
+<style>
+  .soundtrack { margin-top: 4.5rem; }
+  .soundtrack h2 {
+    margin: 0 0 0.35rem;
+    font-size: clamp(1.35rem, 2.5vw, 1.75rem);
+    letter-spacing: -0.01em;
+  }
+  .note { margin: 0 0 1.5rem; font-size: 0.9rem; color: var(--muted); }
+
+  ol { list-style: none; margin: 0; padding: 0; }
+  a { display: block; color: inherit; }
+  .name {
+    display: block;
+    color: var(--heading);
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sub {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  a[href]:hover .name { color: var(--accent-text); }
+
+  .albums {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 1.25rem;
+    margin-bottom: 2rem;
+  }
+  .cover {
+    display: block;
+    aspect-ratio: 1;
+    margin-bottom: 0.5rem;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+  .tracks { columns: 2; column-gap: 3rem; }
+  .tracks li { break-inside: avoid; border-bottom: 1px solid var(--rule); }
+  .row { display: flex; align-items: center; gap: 0.75rem; padding: 0.45rem 0; min-height: 2.75rem; }
+  .meta { flex: 1; min-width: 0; }
+  .plays {
+    white-space: nowrap;
+    font-size: 0.85rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (max-width: 52rem) {
+    .albums { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 40rem) {
+    .tracks { columns: 1; }
+  }
+</style>
