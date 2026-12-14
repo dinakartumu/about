@@ -4,6 +4,7 @@ import {
   MIN_WALKS,
   boundsOf,
   buildWalkMap,
+  walkWindow,
   decodePolyline,
   fitZoom,
   mercatorX,
@@ -356,5 +357,21 @@ describe('buildWalkMap', () => {
     const map = buildWalkMap(mixed, opts);
     expect(map.activities).toBe(6);
     expect(map.miles).toBe(14); // 6 * 2.4 = 14.4
+  });
+});
+
+describe('walkWindow', () => {
+  it('runs from the start for the recorded duration plus slack', () => {
+    expect(walkWindow({ date: '2022-04-04T18:00:00Z', duration_s: 3600, distance_mi: 3 })).toEqual({
+      from: '2022-04-04T18:00:00.000Z',
+      to: '2022-04-04T19:15:00.000Z',
+    });
+  });
+
+  it('estimates from distance when no duration was recorded', () => {
+    expect(walkWindow({ date: '2022-04-04T18:00:00Z', duration_s: null, distance_mi: 1.5 })).toEqual({
+      from: '2022-04-04T18:00:00.000Z',
+      to: '2022-04-04T18:45:00.000Z',
+    });
   });
 });

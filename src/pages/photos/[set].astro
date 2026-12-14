@@ -31,6 +31,13 @@ const walkMaps = import.meta.glob<{ default: WalkMapData }>('../../data/walk-map
 type WalkMapData = Parameters<typeof WalkMap>[0]['map'];
 const walkMap =
   walkMaps[`../../data/walk-maps/${set.data.slug}.json`]?.default ?? null;
+// What the map's activities were, for the soundtrack's note: "walks",
+// "rides and walks". The map always draws at least three, so always plural.
+const PLURAL: Record<string, string> = { Walk: 'walks', Run: 'runs', TrailRun: 'runs', Hike: 'hikes', Ride: 'rides' };
+const kinds = [...new Set((walkMap?.breakdown ?? []).map((t) => PLURAL[t.sport]).filter(Boolean))];
+const walksLabel = kinds.length
+  ? kinds.length === 1 ? kinds[0] : `${kinds.slice(0, -1).join(', ')} and ${kinds[kinds.length - 1]}`
+  : undefined;
 const lightboxItems = photos.map((p) => ({
   url: photoUrl(p.id, { width: 2400, fit: 'scale-down' }),
   id: p.id,
@@ -74,7 +81,7 @@ const lightboxItems = photos.map((p) => ({
 
     {walkMap && <WalkMap map={walkMap} />}
 
-    <Soundtrack taken={photos.map((p) => p.exif?.taken)} />
+    <Soundtrack taken={photos.map((p) => p.exif?.taken)} walks={walkMap?.walks} walksLabel={walksLabel} />
   </article>
 
   <PhotoViewer client:load items={lightboxItems} />

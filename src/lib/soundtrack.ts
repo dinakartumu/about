@@ -2,7 +2,8 @@
  * The music behind a photo set: which stretches of Last.fm history to read,
  * and how to fold several stretches into one ranking.
  *
- * A short trip reads every play from its first photo day to its last. A set
+ * A set with a walk map reads only the walks on it — the music that was
+ * actually playing while walking. Without one, a short trip reads every play from its first photo day to its last. A set
  * gathered over months (or years) would turn that into everyday listening, so
  * it reads only the days photos were taken. Days are UTC calendar days, the
  * same day boundary the photo timestamps use.
@@ -35,6 +36,22 @@ export function soundtrackWindows(taken: (string | undefined)[]): Window[] {
   const last = days[days.length - 1];
   const span = Math.round((Date.parse(last) - Date.parse(first)) / DAY_MS) + 1;
   return span <= TRIP_MAX_DAYS ? [dayWindow(first, span)] : days.map((d) => dayWindow(d));
+}
+
+/**
+ * Overlapping or touching windows joined into one, oldest first, so a play
+ * that falls inside two padded walks is never counted twice.
+ */
+export function mergeWindows(windows: Window[]): Window[] {
+  const sorted = [...windows].sort((a, b) => a.from.localeCompare(b.from));
+  const out: Window[] = [];
+  for (const w of sorted) {
+    const last = out[out.length - 1];
+    if (last && w.from <= last.to) {
+      if (w.to > last.to) last.to = w.to;
+    } else out.push({ ...w });
+  }
+  return out;
 }
 
 /**

@@ -60,6 +60,8 @@ export interface WalkActivity {
   distance_mi: number;
   /** ISO 8601 start time. */
   date: string;
+  /** How long it lasted, in seconds. Older records may lack it. */
+  duration_s?: number | null;
 }
 
 export interface SportTally {
@@ -92,6 +94,8 @@ export interface WalkMap {
   miles: number;
   /** Calendar months touched, inclusive. */
   months: number;
+  /** When each activity ran, oldest first: what the set's soundtrack reads. */
+  walks: { from: string; to: string }[];
 }
 
 /** Horizontal Web Mercator world pixel for a longitude at `zoom`. */
@@ -201,6 +205,28 @@ export function tripWindow(taken: string[]): { from: string; to: string } | null
   return {
     from: `${days[0]}T00:00:00.000Z`,
     to: `${days[days.length - 1]}T23:59:59.999Z`,
+  };
+}
+
+/** Assumed pace when an activity has no recorded duration: 20 min/mi. */
+const FALLBACK_S_PER_MILE = 20 * 60;
+/**
+ * Slack after the recorded end. Strava's duration can be moving time, so a
+ * walk with stops lasts longer on the clock than on paper.
+ */
+export const WALK_END_SLACK_S = 15 * 60;
+
+/** The clock span of one activity, start to (estimated) end plus slack. */
+export function walkWindow(a: Pick<WalkActivity, 'date' | 'duration_s' | 'distance_mi'>): {
+  from: string;
+  to: string;
+} {
+  const start = Date.parse(a.date);
+  const seconds =
+    a.duration_s && a.duration_s > 0 ? a.duration_s : (a.distance_mi || 0) * FALLBACK_S_PER_MILE;
+  return {
+    from: new Date(start).toISOString(),
+    to: new Date(start + (seconds + WALK_END_SLACK_S) * 1000).toISOString(),
   };
 }
 
@@ -369,5 +395,6 @@ export function buildWalkMap(
     activities: matched.length,
     miles: Math.round(miles),
     months: monthsSpanned(matched.map((a) => a.date)),
+    walks: matched.map(walkWindow).sort((a, b) => a.from.localeCompare(b.from)),
   };
 }

@@ -178,6 +178,7 @@ export function arcActivities(
       polyline: encodePolyline(points),
       distance_mi: metres / 1609.34,
       date: item.base.startDate,
+      duration_s: (Date.parse(item.base.endDate) - Date.parse(item.base.startDate)) / 1000,
     });
   }
   return activities;

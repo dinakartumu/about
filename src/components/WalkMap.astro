@@ -35,6 +35,8 @@ interface Props {
     miles: number;
     months: number;
     attribution: string;
+    /** When each activity ran; read by the soundtrack, not drawn here. */
+    walks?: { from: string; to: string }[];
   };
 }
 const { map } = Astro.props;
