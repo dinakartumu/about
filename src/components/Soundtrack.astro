@@ -1,16 +1,20 @@
 ---
 /**
  * What was playing while a photo set was made: the most-played albums and
- * songs from Last.fm (via Rewind) over the set's windows — the whole trip
- * when it was short, only the photo days when it was spread out (see
- * lib/soundtrack.ts). Fetched at build time; renders nothing when there
+ * songs from Last.fm (via Rewind) over the set's windows — the walks on its
+ * map when it has one; otherwise the whole trip when it was short, only the
+ * photo days when it was spread out (see lib/soundtrack.ts). Fetched at build time; renders nothing when there
  * were no plays.
  */
 import { rewindFetch, shapeTopList, type TopItem } from '../lib/rewind';
-import { mergeTop, soundtrackWindows } from '../lib/soundtrack';
+import { mergeTop, mergeWindows, soundtrackWindows, type Window } from '../lib/soundtrack';
 
 interface Props {
   taken: (string | undefined)[];
+  /** The walk map's activity windows, when the set has a map. */
+  walks?: Window[];
+  /** What to call them in the note: "walks", "rides". */
+  walksLabel?: string;
 }
 
 const ALBUMS = 6;
@@ -21,7 +25,9 @@ const PER_WINDOW = 25;
 
 type TopListJson = Parameters<typeof shapeTopList>[0];
 
-const windows = soundtrackWindows(Astro.props.taken);
+const walks = Astro.props.walks ?? [];
+const onWalks = walks.length > 0;
+const windows = onWalks ? mergeWindows(walks) : soundtrackWindows(Astro.props.taken);
 const single = windows.length === 1;
 
 async function top(kind: 'albums' | 'tracks', limit: number): Promise<TopItem[]> {
@@ -40,7 +46,9 @@ const tracks = windows.length ? await top('tracks', TRACKS) : [];
 
 const fmt = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-const note = single
+const note = onWalks
+  ? `Most played during the ${walks.length} ${Astro.props.walksLabel ?? 'walks'} on the map above.`
+  : single
   ? windows[0].from.slice(0, 10) === windows[0].to.slice(0, 10)
     ? `Most played on ${fmt(windows[0].from)}, the day these photos were taken.`
     : `Most played between ${fmt(windows[0].from)} and ${fmt(windows[0].to)}, while these photos were taken.`

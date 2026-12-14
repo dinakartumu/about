@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergeTop, soundtrackWindows } from './soundtrack';
+import { mergeTop, mergeWindows, soundtrackWindows } from './soundtrack';
 import type { TopItem } from './rewind';
 
 const item = (name: string, detail: string, playcount: number): TopItem => ({
@@ -61,5 +61,29 @@ describe('mergeTop', () => {
     const list = [item('Song A', 'Artist 1', 3)];
     mergeTop([list, [item('Song A', 'Artist 1', 2)]], 5);
     expect(list[0].playcount).toBe(3);
+  });
+});
+
+describe('mergeWindows', () => {
+  it('joins overlapping windows and keeps separate ones apart', () => {
+    expect(
+      mergeWindows([
+        { from: '2022-04-04T18:00:00.000Z', to: '2022-04-04T19:00:00.000Z' },
+        { from: '2022-04-01T10:00:00.000Z', to: '2022-04-01T11:00:00.000Z' },
+        { from: '2022-04-04T18:30:00.000Z', to: '2022-04-04T20:00:00.000Z' },
+      ])
+    ).toEqual([
+      { from: '2022-04-01T10:00:00.000Z', to: '2022-04-01T11:00:00.000Z' },
+      { from: '2022-04-04T18:00:00.000Z', to: '2022-04-04T20:00:00.000Z' },
+    ]);
+  });
+
+  it('keeps an enclosing window whole', () => {
+    expect(
+      mergeWindows([
+        { from: '2022-04-04T18:00:00.000Z', to: '2022-04-04T21:00:00.000Z' },
+        { from: '2022-04-04T18:30:00.000Z', to: '2022-04-04T19:00:00.000Z' },
+      ])
+    ).toEqual([{ from: '2022-04-04T18:00:00.000Z', to: '2022-04-04T21:00:00.000Z' }]);
   });
 });
