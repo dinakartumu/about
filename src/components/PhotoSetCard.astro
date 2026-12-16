@@ -43,7 +43,7 @@ const srcset = COVER_WIDTHS.map(
   .card {
     position: relative;
     display: block;
-    border-radius: 16px;
+    border-radius: var(--radius-lg);
     overflow: hidden;
     background: var(--surface);
     isolation: isolate;
@@ -74,18 +74,18 @@ const srcset = COVER_WIDTHS.map(
     right: clamp(1.25rem, 3vw, 2.5rem);
     display: flex;
     flex-direction: column;
-    gap: 0.15rem;
+    gap: var(--space-1);
   }
   .title {
     font-family: var(--sans);
-    font-size: clamp(1.75rem, 4vw, 2.75rem);
+    font-size: var(--text-title);
     font-weight: 400;
     line-height: 1.05;
     color: #fff;
     letter-spacing: -0.01em;
   }
   .sub {
-    font-size: clamp(0.9rem, 1.6vw, 1.05rem);
+    font-size: var(--text-small);
     color: rgba(255, 255, 255, 0.82);
   }
   .card:hover img {

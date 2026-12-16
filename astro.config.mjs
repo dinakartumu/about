@@ -18,4 +18,6 @@ const styleguide = {
 export default defineConfig({
   site: 'https://dinakartumu.com',
   integrations: [sitemap(), react(), styleguide],
+  // Astro's dev toolbar sits where the phone tab bar does.
+  devToolbar: { enabled: false },
 });

@@ -107,6 +107,8 @@ const fonts: [label: string, stack: string, source?: string, axes?: string][] = 
 </script>
 
 <style>
+  /* Phones: the tab bar owns the bottom of the screen. */
+  @media (max-width: 36rem) { #font-switcher { display: none !important; } }
   #font-switcher {
     position: fixed;
     right: 12px;

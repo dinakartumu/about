@@ -52,6 +52,8 @@
   --text-body: 1.0625rem; /* paragraphs */
   --text-small: 0.875rem; /* captions, counts, secondary lines */
   --text-label: 0.72rem; /* mono uppercase labels */
+  /* Not a text step: tick marks and month letters inside charts only. */
+  --text-micro: 0.625rem;
 
   /* Spacing: eight steps — 4, 8, 12, 16, 24, 32, 48, 72px. */
   --space-1: 0.25rem;
@@ -130,6 +132,63 @@ main h1 {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
+}
+
+/* --- Stats: the three ways a number is shown. ---
+   All of them set digits in fixed-width figures so columns line up. */
+
+/* 1. Stat line: a quiet sentence with its numbers picked out —
+      "<strong>15</strong> sets · <strong>449</strong> photos". Under page
+      titles, on the walk map, on photo sets. */
+.stat-line {
+  margin: 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.stat-line strong,
+.stat-line b { color: var(--heading); font-weight: 600; }
+
+/* 2. Stat strip: a ruled row of big figures, each a label over a number.
+      Markup is a <dl> of <div><dt>Label</dt><dd>12 <span class="unit">mi</span></dd></div>. */
+.stat-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-4) var(--space-5);
+  margin: 0;
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+.stat-strip dt {
+  font-family: var(--mono);
+  font-size: var(--text-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.stat-strip dd {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-title);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  color: var(--heading);
+  font-variant-numeric: tabular-nums;
+}
+.stat-strip .unit {
+  font-size: var(--text-small);
+  letter-spacing: 0;
+  color: var(--muted);
+}
+@media (max-width: 36rem) {
+  .stat-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* 3. List count: the small number beside a list item. */
+.stat-count {
+  font-size: var(--text-small);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* In the page for search engines and screen readers, not on screen. */

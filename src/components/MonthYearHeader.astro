@@ -67,7 +67,7 @@ const config = JSON.stringify({
 <section class="container head">
   <ArchiveKicker current={title} year={year} />
   <h1 class="display">{title}</h1>
-  <p class="summary">
+  <p class="summary stat-line">
     <strong id="chart-count">{total.toLocaleString('en-US')}</strong>{' '}
     <span id="chart-noun">{noun(total)}</span> in{' '}
     <span class="control">
@@ -134,13 +134,7 @@ const config = JSON.stringify({
 </script>
 
 <style>
-  .head { padding-top: 1rem; }
-  .summary {
-    margin: 0;
-    font-size: 1.05rem;
-    color: var(--muted);
-  }
-  .summary strong { color: var(--heading); font-weight: 600; }
+  .head { padding-top: var(--space-4); }
 
   .control {
     position: relative;

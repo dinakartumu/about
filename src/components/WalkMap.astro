@@ -76,7 +76,7 @@ const ordered = [...map.paths].sort((a, b) => Number(a.foot) - Number(b.foot));
     </svg>
   </div>
 
-  <p class="stats">
+  <p class="stats stat-line">
     {map.breakdown.map((t) => (
       <span class={isFoot(t.sport) ? 'foot' : 'wheel'}>
         <i class="dot" aria-hidden="true"></i><b>{t.count}</b> {sportLabel(t.sport, t.count)}
@@ -89,12 +89,12 @@ const ordered = [...map.paths].sort((a, b) => Number(a.foot) - Number(b.foot));
 </section>
 
 <style>
-  .walkmap { margin-top: 4.5rem; --route-wheel: #6f9dc4; }
+  .walkmap { margin-top: var(--space-8); --route-wheel: #6f9dc4; }
   :global(:root[data-theme='light']) .walkmap { --route-wheel: #2f6690; }
 
   .walkmap h2 {
-    margin: 0 0 1.5rem;
-    font-size: clamp(1.35rem, 2.5vw, 1.75rem);
+    margin: 0 0 var(--space-5);
+    font-size: var(--text-heading);
     letter-spacing: -0.01em;
   }
 
@@ -102,7 +102,7 @@ const ordered = [...map.paths].sort((a, b) => Number(a.foot) - Number(b.foot));
      data-theme before first paint, so there is no flash of the wrong basemap. */
   .frame {
     position: relative;
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     overflow: hidden;
     background-color: var(--surface);
     background-image: var(--map-dark);
@@ -128,20 +128,17 @@ const ordered = [...map.paths].sort((a, b) => Number(a.foot) - Number(b.foot));
   .stats {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.15rem 1rem;
-    margin: 0.75rem 0 0;
-    font-size: 0.9rem;
-    color: var(--muted);
+    gap: var(--space-1) var(--space-4);
+    margin: var(--space-3) 0 0;
   }
-  .stats b { color: var(--text); font-weight: 600; }
   .dot {
     display: inline-block;
     width: 0.5rem;
     height: 0.5rem;
     border-radius: 50%;
-    margin-right: 0.4rem;
+    margin-right: var(--space-2);
   }
   .stats .foot .dot { background: var(--accent); }
   .stats .wheel .dot { background: var(--route-wheel); }
-  .attr { margin: 0.4rem 0 0; font-size: 0.7rem; color: var(--muted); opacity: 0.7; }
+  .attr { margin: var(--space-2) 0 0; font-size: var(--text-label); color: var(--muted); opacity: 0.7; }
 </style>

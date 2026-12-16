@@ -39,9 +39,10 @@ const isCurrent = (href: string) =>
     ? inArchive(current)
     : current.startsWith(href) || (href === '/projects' && current.startsWith('/photodrift'));
 ---
-<!-- The site's only navigation: a pill that floats at the top of the screen,
-     in reach on every page however far it has scrolled. The spacer holds its
-     place in the page so nothing starts underneath it. -->
+<!-- The site's only navigation: a pill that floats at the top of the screen
+     (the bottom, as a tab bar, on phones), in reach on every page however far
+     it has scrolled. The spacer holds its place at the top of the page so
+     nothing starts underneath it. -->
 <div class="dock-space" aria-hidden="true"></div>
 <nav class="dock" aria-label="Site">
   <ul>
@@ -94,28 +95,42 @@ const isCurrent = (href: string) =>
     padding: 0 var(--space-3);
     border-radius: 999px;
     font-size: var(--text-small);
+    font-weight: 500;
     line-height: 1;
     white-space: nowrap;
     color: var(--muted);
     transition: color 0.15s, background-color 0.15s;
   }
-  .dock svg { flex: none; }
+  .dock svg { flex: none; stroke-width: 2.2; }
   .dock a:hover { color: var(--heading); }
   .dock a[aria-current='page'] {
     color: var(--heading);
     background: color-mix(in srgb, var(--heading) 12%, transparent);
   }
-  /* Phones: five icons with words don't fit, so only the current page keeps
-     its word. Each link still has its name for screen readers. */
+  /* Phones: the pill becomes a tab bar at the bottom of the screen, in reach
+     of a thumb, with each label under its icon. */
   @media (max-width: 36rem) {
-    .dock a:not([aria-current='page']) span {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
+    .dock-space { height: 0; }
+    .dock {
+      top: auto;
+      bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+      width: calc(100vw - var(--space-6));
+      max-width: 26rem;
     }
+    li { flex: 1; min-width: 0; }
+    .dock a {
+      flex-direction: column;
+      justify-content: center;
+      gap: var(--space-1);
+      height: 3.25rem;
+      padding: 0;
+      font-size: var(--text-label);
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      /* Small type on a blurred bar needs more contrast than --muted. */
+      color: color-mix(in srgb, var(--text) 78%, var(--muted));
+    }
+    .dock svg { width: 22px; height: 22px; stroke-width: 2.4; }
   }
   /* The photo viewer takes the whole screen; the pill steps aside. */
   :global(body:has(.lb-backdrop[data-open])) .dock { display: none; }

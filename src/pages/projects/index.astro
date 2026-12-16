@@ -16,7 +16,7 @@ const list = projects.map((p) => ({
 <Layout title="Projects · Dinakar Tumu">
   <section class="container">
     <h1>Projects</h1>
-    <p class="summary muted">
+    <p class="stat-line">
       <strong>{list.length}</strong> projects
     </p>
 
@@ -51,20 +51,18 @@ const list = projects.map((p) => ({
 </Layout>
 
 <style>
-  h1 { margin-bottom: 0.4rem; }
-  .summary { margin: 0; }
-  .summary strong { color: var(--heading); font-weight: 600; }
-  ul { list-style: none; margin: 2rem 0 0; padding: 0; border-top: 1px solid var(--rule); }
+  h1 { margin-bottom: var(--space-2); }
+  ul { list-style: none; margin: var(--space-6) 0 0; padding: 0; border-top: 1px solid var(--rule); }
   li + li { border-top: 1px solid var(--rule); }
   .project {
     display: grid;
     grid-template-columns: 44px minmax(10rem, 17rem) minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0.3rem 1.5rem;
-    padding: 1.4rem 0;
+    gap: var(--space-1) var(--space-5);
+    padding: var(--space-5) 0;
     transition: padding-left 0.18s;
   }
-  a.project:hover { padding-left: 0.6rem; }
+  a.project:hover { padding-left: var(--space-2); }
   .logo {
     width: 44px;
     height: 44px;
@@ -75,11 +73,11 @@ const list = projects.map((p) => ({
     display: grid;
     place-items: center;
     border: 1px solid var(--rule);
-    font-size: 1.35rem;
+    font-size: var(--text-heading);
     color: var(--muted);
   }
   .title {
-    font-size: clamp(1.6rem, 3.5vw, 2.2rem);
+    font-size: var(--text-title);
     line-height: 1.1;
     letter-spacing: -0.015em;
     color: var(--heading);
@@ -89,20 +87,20 @@ const list = projects.map((p) => ({
   .blurb { max-width: 38rem; }
   .where {
     font-family: var(--mono);
-    font-size: 0.68rem;
+    font-size: var(--text-label);
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--muted);
     white-space: nowrap;
   }
-  .span { margin-right: 1.25rem; }
+  .span { margin-right: var(--space-5); }
 
   @media (max-width: 48rem) {
     /* Logo beside the name; description, then years and link, under the name. */
     .project { grid-template-columns: 44px minmax(0, 1fr); }
     .blurb,
     .where { grid-column: 2; }
-    .where { white-space: normal; margin-top: 0.2rem; }
+    .where { white-space: normal; margin-top: var(--space-1); }
   }
   @media (prefers-reduced-motion: reduce) {
     .project { transition: none; }

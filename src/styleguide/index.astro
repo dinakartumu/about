@@ -83,6 +83,31 @@ const colours = [
       <div class="hairline"><code class="text-label">1px --rule</code></div>
     </div>
 
+    <h2 class="section-label">Stats</h2>
+    <div class="rows">
+      <div class="row">
+        <div class="meta"><span class="text-subheading">Stat line</span><span class="text-small muted">Under page titles, on the walk map, on photo sets</span><code class="text-label">.stat-line</code></div>
+        <p class="stat-line"><strong>15</strong> sets · <strong>449</strong> photos</p>
+      </div>
+      <div class="row">
+        <div class="meta"><span class="text-subheading">Stat strip</span><span class="text-small muted">A year's headline figures</span><code class="text-label">.stat-strip</code></div>
+        <dl class="stat-strip">
+          <div><dt>Activities</dt><dd>214</dd></div>
+          <div><dt>Miles</dt><dd>1,208</dd></div>
+          <div><dt>Farthest day</dt><dd>13.1 <span class="unit">mi · Mar 9</span></dd></div>
+          <div><dt>Average rating</dt><dd>3.8 <span class="unit">/ 5</span></dd></div>
+        </dl>
+      </div>
+      <div class="row">
+        <div class="meta"><span class="text-subheading">List count</span><span class="text-small muted">The number beside a list item</span><code class="text-label">.stat-count</code></div>
+        <ul class="counts" role="list">
+          <li><span>Berkeley</span><span class="stat-count">1,204</span></li>
+          <li><span>San Francisco</span><span class="stat-count">86</span></li>
+          <li><span>Goa</span><span class="stat-count">9</span></li>
+        </ul>
+      </div>
+    </div>
+
     <h2 class="section-label">Patterns</h2>
     <div class="rows">
       <div class="row">
@@ -147,6 +172,8 @@ const colours = [
     border-radius: var(--radius-sm);
     margin-bottom: var(--space-2);
   }
+  .counts { list-style: none; margin: 0; padding: 0; max-width: 20rem; }
+  .counts li { display: flex; justify-content: space-between; padding: var(--space-2) 0; border-bottom: 1px solid var(--rule); }
   .corners { display: flex; flex-wrap: wrap; gap: var(--space-5); align-items: center; }
   .corner {
     display: grid;
