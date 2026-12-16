@@ -69,14 +69,14 @@ const peak = Math.max(1, ...counts);
     flex-direction: column;
     justify-content: flex-end;
     align-items: stretch;
-    gap: 0.4rem;
+    gap: var(--space-2);
     height: 4.75rem;
-    padding: 0 0 0.45rem;
+    padding: 0 0 var(--space-2);
     background: none;
     border: 0;
     color: var(--muted);
     font-family: var(--mono);
-    font-size: 0.68rem;
+    font-size: var(--text-label);
     letter-spacing: 0.08em;
     text-transform: uppercase;
     cursor: pointer;
@@ -97,7 +97,7 @@ const peak = Math.max(1, ...counts);
   .has-selection .month[aria-pressed='false'] .bar { opacity: 0.2; }
 
   @media (max-width: 34rem) {
-    .month { font-size: 0.56rem; letter-spacing: 0; }
+    .month { font-size: var(--text-micro); letter-spacing: 0; }
   }
   @media (prefers-reduced-motion: reduce) {
     .bar { transition: none; }

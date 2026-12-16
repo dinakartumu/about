@@ -1,0 +1,190 @@
+---
+/**
+ * The design system on one page: every type step, spacing step, colour and
+ * shared pattern, drawn from the same tokens the site uses (global.css), so
+ * it can never drift from them. Injected as /styleguide in dev only (see
+ * astro.config.mjs); it is not part of the built site.
+ */
+import Layout from '../layouts/Layout.astro';
+
+const type = [
+  ['display', 'Display', 'Page titles', 'Log'],
+  ['title', 'Title', 'Big card titles', 'Movement'],
+  ['heading', 'Heading', 'Section headings', 'Recent photos'],
+  ['subheading', 'Subheading', 'Small card titles, the nav name', 'Dinakar Tumu'],
+  ['body', 'Body', 'Paragraphs', 'I spend my weekends walking new neighborhoods with a camera.'],
+  ['small', 'Small', 'Captions, counts, secondary lines', '151 photos · 2022–2023'],
+  ['label', 'Label', 'Years, kickers, metadata', 'Berkeley · 36 walks'],
+];
+const space = [1, 2, 3, 4, 5, 6, 7, 8];
+const colours = [
+  ['bg', 'Background'],
+  ['surface', 'Surface'],
+  ['paper', 'Paper'],
+  ['rule', 'Rule'],
+  ['muted', 'Muted text'],
+  ['text', 'Text'],
+  ['heading', 'Heading'],
+  ['accent', 'Accent'],
+  ['accent-text', 'Accent as text'],
+];
+---
+<Layout title="Style guide · Dinakar Tumu">
+  <article class="container">
+    <h1>Style guide</h1>
+    <p class="muted intro">
+      Every size, gap and colour on the site comes from this page. It is only
+      visible on this machine.
+    </p>
+
+    <h2 class="section-label">Type</h2>
+    <div class="rows">
+      {type.map(([key, name, use, sample]) => (
+        <div class="row">
+          <div class="meta">
+            <span class="text-subheading">{name}</span>
+            <span class="text-small muted">{use}</span>
+            <code class="text-label" data-size={`--text-${key}`}>--text-{key}</code>
+          </div>
+          <div class={key === 'body' ? '' : `text-${key}`}>{sample}</div>
+        </div>
+      ))}
+    </div>
+
+    <h2 class="section-label">Spacing</h2>
+    <div class="rows">
+      {space.map((n) => (
+        <div class="row tight">
+          <code class="text-label" data-space={`--space-${n}`}>--space-{n}</code>
+          <span class="bar" style={`width: var(--space-${n})`} />
+        </div>
+      ))}
+    </div>
+
+    <h2 class="section-label">Colour</h2>
+    <div class="swatches">
+      {colours.map(([key, name]) => (
+        <div class="swatch">
+          <span class="chip" style={`background: var(--${key})`} />
+          <span class="text-small">{name}</span>
+          <code class="text-label">--{key}</code>
+        </div>
+      ))}
+    </div>
+
+    <h2 class="section-label">Corners and lines</h2>
+    <div class="corners">
+      <div class="corner" style="border-radius: var(--radius-sm)">
+        <code class="text-label">--radius-sm</code>
+      </div>
+      <div class="corner" style="border-radius: var(--radius-lg)">
+        <code class="text-label">--radius-lg</code>
+      </div>
+      <div class="hairline"><code class="text-label">1px --rule</code></div>
+    </div>
+
+    <h2 class="section-label">Stats</h2>
+    <div class="rows">
+      <div class="row">
+        <div class="meta"><span class="text-subheading">Stat line</span><span class="text-small muted">Under page titles, on the walk map, on photo sets</span><code class="text-label">.stat-line</code></div>
+        <p class="stat-line"><strong>15</strong> sets · <strong>449</strong> photos</p>
+      </div>
+      <div class="row">
+        <div class="meta"><span class="text-subheading">Stat strip</span><span class="text-small muted">A year's headline figures</span><code class="text-label">.stat-strip</code></div>
+        <dl class="stat-strip">
+          <div><dt>Activities</dt><dd>214</dd></div>
+          <div><dt>Miles</dt><dd>1,208</dd></div>
+          <div><dt>Farthest day</dt><dd>13.1 <span class="unit">mi · Mar 9</span></dd></div>
+          <div><dt>Average rating</dt><dd>3.8 <span class="unit">/ 5</span></dd></div>
+        </dl>
+      </div>
+      <div class="row">
+        <div class="meta"><span class="text-subheading">List count</span><span class="text-small muted">The number beside a list item</span><code class="text-label">.stat-count</code></div>
+        <ul class="counts" role="list">
+          <li><span>Berkeley</span><span class="stat-count">1,204</span></li>
+          <li><span>San Francisco</span><span class="stat-count">86</span></li>
+          <li><span>Goa</span><span class="stat-count">9</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <h2 class="section-label">Patterns</h2>
+    <div class="rows">
+      <div class="row">
+        <div class="meta"><span class="text-subheading">Page header</span><span class="text-small muted">Kicker, then the title</span></div>
+        <div>
+          <p class="kicker">Projects / <b>PhotoDrift</b></p>
+          <p class="text-display" style="margin: var(--space-2) 0 0">Page title</p>
+        </div>
+      </div>
+      <div class="row">
+        <div class="meta"><span class="text-subheading">Section label</span><span class="text-small muted">Splits a page into parts</span></div>
+        <p class="section-label" style="margin: 0">2025</p>
+      </div>
+      <div class="row">
+        <div class="meta"><span class="text-subheading">Link</span><span class="text-small muted">In running text</span></div>
+        <p style="margin: 0">Most of what I shoot ends up in <a href="/photos">photosets</a>.</p>
+      </div>
+    </div>
+  </article>
+</Layout>
+
+<script>
+  // Print each token's live value beside its name.
+  const px = (v: string) => `${Math.round(parseFloat(v) * 10) / 10}px`;
+  document.querySelectorAll<HTMLElement>('[data-size]').forEach((el) => {
+    const probe = document.createElement('span');
+    probe.style.fontSize = `var(${el.dataset.size})`;
+    el.after(probe);
+    el.textContent += ` · ${px(getComputedStyle(probe).fontSize)}`;
+    probe.remove();
+  });
+  document.querySelectorAll<HTMLElement>('[data-space]').forEach((el) => {
+    const bar = el.nextElementSibling as HTMLElement;
+    el.textContent += ` · ${px(getComputedStyle(bar).width)}`;
+  });
+</script>
+
+<style>
+  .intro { max-width: 40rem; margin: 0; }
+  .rows { border-top: 1px solid var(--rule); }
+  .row {
+    display: grid;
+    grid-template-columns: 16rem minmax(0, 1fr);
+    gap: var(--space-5);
+    align-items: center;
+    padding: var(--space-5) 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .row.tight { padding: var(--space-3) 0; }
+  .meta { display: flex; flex-direction: column; gap: var(--space-1); }
+  .bar { display: block; height: var(--space-4); background: var(--accent); border-radius: 2px; }
+  .swatches {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    gap: var(--space-5);
+  }
+  .swatch { display: flex; flex-direction: column; gap: var(--space-1); }
+  .chip {
+    display: block;
+    height: var(--space-8);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-sm);
+    margin-bottom: var(--space-2);
+  }
+  .counts { list-style: none; margin: 0; padding: 0; max-width: 20rem; }
+  .counts li { display: flex; justify-content: space-between; padding: var(--space-2) 0; border-bottom: 1px solid var(--rule); }
+  .corners { display: flex; flex-wrap: wrap; gap: var(--space-5); align-items: center; }
+  .corner {
+    display: grid;
+    place-items: center;
+    width: 11rem;
+    height: var(--space-8);
+    background: var(--surface);
+    border: 1px solid var(--rule);
+  }
+  .hairline { flex: 1; min-width: 11rem; border-top: 1px solid var(--rule); padding-top: var(--space-2); }
+  @media (max-width: 40rem) {
+    .row { grid-template-columns: 1fr; gap: var(--space-3); }
+  }
+</style>

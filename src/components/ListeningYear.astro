@@ -159,7 +159,7 @@ const n = (v: number) => v.toLocaleString('en-US');
 <section class="container head">
   <ArchiveKicker current="Music" year={year} />
   <h1 class="display">Music</h1>
-  <p class="summary">
+  <p class="summary stat-line">
     <strong id="play-count">{n(headline.totalPlays)}</strong>{' '}
     <span id="play-noun">{headline.totalPlays === 1 ? 'play' : 'plays'}</span> in{' '}
     <span class="control">
@@ -301,14 +301,8 @@ const n = (v: number) => v.toLocaleString('en-US');
 )}
 
 <style>
-  .head { padding-top: 1rem; }
-  .nothing { margin: 2rem 0; }
-  .summary {
-    margin: 0;
-    font-size: 1.05rem;
-    color: var(--muted);
-  }
-  .summary strong { color: var(--heading); font-weight: 600; }
+  .head { padding-top: var(--space-4); }
+  .nothing { margin: var(--space-6) 0; }
   .control { position: relative; display: inline-block; }
   .control select {
     appearance: none;
@@ -342,7 +336,7 @@ const n = (v: number) => v.toLocaleString('en-US');
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
     gap: clamp(1.5rem, 5vw, 4rem);
     align-items: start;
-    margin-top: 2rem;
+    margin-top: var(--space-6);
   }
   .turntable { position: relative; margin: 0; }
   .record { display: block; width: 100%; height: auto; overflow: visible; }
@@ -399,9 +393,9 @@ const n = (v: number) => v.toLocaleString('en-US');
     position: absolute;
     z-index: 1;
     margin: 0;
-    padding: 0.3rem 0.55rem;
+    padding: var(--space-1) var(--space-2);
     font-family: var(--mono);
-    font-size: 0.7rem;
+    font-size: var(--text-label);
     letter-spacing: 0.04em;
     color: var(--bg);
     background: var(--heading);
@@ -413,7 +407,7 @@ const n = (v: number) => v.toLocaleString('en-US');
     color: var(--accent-text);
     letter-spacing: 0.1em;
   }
-  .side .section-label { margin-top: 0.5rem; }
+  .side .section-label { margin-top: var(--space-2); }
 
   /* --- Lists -------------------------------------------------------------- */
   .artists,
@@ -427,15 +421,15 @@ const n = (v: number) => v.toLocaleString('en-US');
   .row {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.45rem 0;
+    gap: var(--space-3);
+    padding: var(--space-2) 0;
     min-height: 2.75rem;
   }
   a.row[href]:hover .name { color: var(--accent-text); }
   .rank {
     flex: 0 0 1.6rem;
     font-family: var(--mono);
-    font-size: 0.7rem;
+    font-size: var(--text-label);
     letter-spacing: 0.06em;
     color: var(--muted);
   }
@@ -459,17 +453,17 @@ const n = (v: number) => v.toLocaleString('en-US');
     white-space: nowrap;
   }
   .meta { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-  .sub { font-size: 0.85rem; }
+  .sub { font-size: var(--text-small); }
   .plays {
     margin-left: auto;
     white-space: nowrap;
-    font-size: 0.85rem;
+    font-size: var(--text-small);
     font-variant-numeric: tabular-nums;
   }
   .artists :global(.spark) { flex: 0 0 72px; width: 72px; color: var(--muted); }
-  .tracks { columns: 2; column-gap: 3rem; }
+  .tracks { columns: 2; column-gap: var(--space-7); }
   .tracks li { break-inside: avoid; border-top: 0 !important; border-bottom: 1px solid var(--rule); }
-  .empty { padding: 0.55rem 0; }
+  .empty { padding: var(--space-2) 0; }
 
   /* --- The shelf ---------------------------------------------------------- */
   .shelf {
@@ -478,7 +472,7 @@ const n = (v: number) => v.toLocaleString('en-US');
     gap: 3px;
     list-style: none;
     margin: 0;
-    padding: 0 0.5rem;
+    padding: 0 var(--space-2);
     overflow-x: auto;
     border-bottom: 6px solid var(--rule);
   }
@@ -488,9 +482,9 @@ const n = (v: number) => v.toLocaleString('en-US');
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.6rem;
+    gap: var(--space-2);
     height: 17rem;
-    padding: 0.7rem 0 0;
+    padding: var(--space-3) 0 0;
     color: #fff;
     background: linear-gradient(90deg, rgb(0 0 0 / 0.28), transparent 22%, transparent 78%, rgb(0 0 0 / 0.28)), var(--c);
     transition: transform 0.18s;
@@ -513,14 +507,14 @@ const n = (v: number) => v.toLocaleString('en-US');
     flex: 1 1 auto;
     min-height: 0;
     font-family: var(--sans);
-    font-size: 0.95rem;
+    font-size: var(--text-small);
     line-height: 1;
   }
   .spine-artist {
     flex: 0 1 auto;
     max-height: 6rem;
     font-family: var(--mono);
-    font-size: 0.58rem;
+    font-size: var(--text-micro);
     letter-spacing: 0.1em;
     text-transform: uppercase;
     opacity: 0.85;
@@ -532,7 +526,7 @@ const n = (v: number) => v.toLocaleString('en-US');
     aspect-ratio: 1;
     object-fit: cover;
   }
-  .shelf-note { margin: 0.8rem 0 0; font-size: 0.85rem; }
+  .shelf-note { margin: var(--space-3) 0 0; font-size: var(--text-small); }
 
   @media (max-width: 52rem) {
     .deck { grid-template-columns: minmax(0, 1fr); }

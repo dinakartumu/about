@@ -12,7 +12,7 @@ const ogImage = new URL('/portrait.jpg', Astro.site).href;
 <Layout title="Dinakar Tumu" image={ogImage} imageWidth={1400} imageHeight={1400}>
   <section class="container intro">
     <h1>Dinakar Tumu</h1>
-    <p>
+    <p class="lead">
       Engineer at <a href="https://pageloop.ai">Pageloop</a>. I spend my weekends
       walking new neighborhoods with a camera — most of what I shoot ends up in
       <a href="/photos">photosets</a>.
@@ -44,13 +44,32 @@ const ogImage = new URL('/portrait.jpg', Astro.site).href;
 
 <style>
   /* Full site width; the intro keeps a readable measure inside it. */
-  .intro p { max-width: 40rem; }
-  h2 { font-size: 1.5rem; margin: 2rem 0 1rem; }
+  .intro { padding-bottom: var(--space-6); }
+  /* The name is this page's title, at the same size as every other page's;
+     the introduction sits close under it, quieter. */
+  .intro h1 { margin-bottom: var(--space-4); }
+  .lead {
+    max-width: 36rem;
+    margin: 0;
+    font-size: var(--text-subheading);
+    line-height: 1.5;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+  .lead a {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--rule);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+  .lead a:hover { color: var(--accent-text); text-decoration-color: currentColor; }
+  h2 { margin: var(--space-6) 0 var(--space-4); }
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
     align-items: start;
     gap: clamp(1.25rem, 3vw, 2rem);
-    margin-bottom: 2rem;
+    margin-bottom: var(--space-6);
   }
 </style>

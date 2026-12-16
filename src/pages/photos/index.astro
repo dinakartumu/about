@@ -48,7 +48,7 @@ const coverSrcset = (id: string) =>
 >
   <section class="container">
     <h1>Photos</h1>
-    <p class="summary muted">
+    <p class="stat-line">
       <strong>{sets.length}</strong> sets · <strong>{photoCount.toLocaleString('en-US')}</strong> photos
     </p>
 
@@ -86,27 +86,25 @@ const coverSrcset = (id: string) =>
 </Layout>
 
 <style>
-  h1 { margin-bottom: 0.4rem; }
-  .summary { margin: 0; }
-  .summary strong { color: var(--heading); font-weight: 600; }
-  .section-label:first-of-type { margin-top: 2.5rem; }
+  h1 { margin-bottom: var(--space-2); }
+  .section-label:first-of-type { margin-top: var(--space-7); }
 
   .sets {
     list-style: none;
     margin: 0;
     padding: 0;
   }
-  .sets li + li { margin-top: 2.75rem; }
+  .sets li + li { margin-top: var(--space-7); }
   .set { display: block; }
   .caption {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 0.7rem;
+    gap: var(--space-4);
+    margin-bottom: var(--space-3);
   }
   .title {
-    font-size: 1.7rem;
+    font-size: var(--text-title);
     line-height: 1.2;
     letter-spacing: -0.01em;
     color: var(--heading);
@@ -114,7 +112,7 @@ const coverSrcset = (id: string) =>
   .set:hover .title { color: var(--accent-text); }
   .meta {
     font-family: var(--mono);
-    font-size: 0.68rem;
+    font-size: var(--text-label);
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--muted);
@@ -129,7 +127,7 @@ const coverSrcset = (id: string) =>
     aspect-ratio: 2 / 1;
     object-fit: cover;
     /* Same corners as the photoset cards on the home page. */
-    border-radius: 16px;
+    border-radius: var(--radius-lg);
     background: var(--surface);
     transition: opacity 0.2s;
   }
@@ -137,7 +135,7 @@ const coverSrcset = (id: string) =>
 
   @media (max-width: 40rem) {
     .cover { aspect-ratio: 3 / 2; }
-    .title { font-size: 1.4rem; }
+    .title { font-size: var(--text-heading); }
   }
   @media (prefers-reduced-motion: reduce) {
     .cover { transition: none; }

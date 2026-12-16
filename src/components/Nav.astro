@@ -3,6 +3,11 @@ import { inArchive } from '../lib/archive';
 // Icon markup is Lucide-style: 24x24 viewBox, currentColor stroke.
 const links = [
   {
+    href: '/',
+    label: 'Home',
+    icon: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/>',
+  },
+  {
     href: '/photos',
     label: 'Photos',
     icon: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
@@ -25,108 +30,110 @@ const links = [
   },
 ];
 const current = Astro.url.pathname;
+const isHome = current === '/';
 // PhotoDrift's page lives at /photodrift but belongs under Projects.
 const isCurrent = (href: string) =>
-  href === '/log'
+  href === '/'
+    ? isHome
+    : href === '/log'
     ? inArchive(current)
     : current.startsWith(href) || (href === '/projects' && current.startsWith('/photodrift'));
 ---
-<header class="container">
-  <nav>
-    <a href="/" class="name">Dinakar Tumu</a>
-    <div class="right">
-      <ul>
-        {links.map(({ href, label, icon }) => (
-          <li>
-            <a
-              href={href}
-              class="icon-link"
-              aria-label={label}
-              data-tip={label}
-              aria-current={isCurrent(href) ? 'page' : undefined}
-            >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-                set:html={icon}
-              />
-            </a>
-          </li>
-        ))}
-      </ul>
-    </div>
-  </nav>
-</header>
+<!-- The site's only navigation: a pill that floats at the top of the screen
+     (the bottom, as a tab bar, on phones), in reach on every page however far
+     it has scrolled. The spacer holds its place at the top of the page so
+     nothing starts underneath it. -->
+<div class="dock-space" aria-hidden="true"></div>
+<nav class="dock" aria-label="Site">
+  <ul>
+    {links.map(({ href, label, icon }) => (
+      <li>
+        <a href={href} aria-current={isCurrent(href) ? 'page' : undefined}>
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            set:html={icon}
+          />
+          <span>{label}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+</nav>
 
 <style>
-  nav {
+  .dock-space { height: var(--space-8); }
+
+  .dock {
+    position: fixed;
+    left: 50%;
+    top: calc(var(--space-4) + env(safe-area-inset-top, 0px));
+    transform: translateX(-50%);
+    z-index: 20;
+    max-width: calc(100vw - var(--space-4));
+    padding: var(--space-1);
+    border: 1px solid color-mix(in srgb, var(--heading) 12%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 78%, transparent);
+    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    backdrop-filter: blur(16px) saturate(1.4);
+    box-shadow: 0 8px 28px rgb(0 0 0 / 0.28);
+  }
+  ul { display: flex; gap: 2px; list-style: none; margin: 0; padding: 0; }
+  .dock a {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    padding: 1.5rem 0;
-  }
-  .name {
-    font-family: var(--sans);
-    font-size: 1.3rem;
-    font-weight: 400;
-    letter-spacing: -0.01em;
-    line-height: 1.2;
-    color: var(--heading);
-  }
-  .right { display: flex; align-items: center; gap: 1rem; }
-  ul { display: flex; gap: 0.35rem; list-style: none; margin: 0; padding: 0; }
-  /* Small phones: tighten the icon row so the whole header fits. */
-  @media (max-width: 24rem) {
-    nav { gap: 0.5rem; }
-    .name { font-size: 1.15rem; }
-    .right { gap: 0.25rem; }
-    ul { gap: 0; }
-  }
-
-  .icon-link {
-    position: relative;
-    display: flex;
-    padding: 0.4rem;
-    border-radius: 8px;
-    color: var(--muted);
-  }
-  .icon-link:hover { color: var(--heading); background: var(--surface); }
-  .icon-link[aria-current='page'] { color: var(--heading); }
-
-  /* Tooltip */
-  .icon-link::after {
-    content: attr(data-tip);
-    position: absolute;
-    top: calc(100% + 6px);
-    left: 50%;
-    transform: translateX(-50%) translateY(-3px);
-    padding: 0.2rem 0.5rem;
-    border-radius: 6px;
-    background: var(--surface);
-    color: var(--heading);
-    border: 1px solid color-mix(in srgb, var(--heading) 10%, transparent);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
-    font-size: 0.75rem;
+    gap: var(--space-2);
+    height: 2.25rem;
+    padding: 0 var(--space-3);
+    border-radius: 999px;
+    font-size: var(--text-small);
+    font-weight: 500;
     line-height: 1;
     white-space: nowrap;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.15s ease, transform 0.15s ease;
-    z-index: 10;
+    color: var(--muted);
+    transition: color 0.15s, background-color 0.15s;
   }
-  .icon-link:hover::after,
-  .icon-link:focus-visible::after {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
+  .dock svg { flex: none; stroke-width: 2.2; }
+  .dock a:hover { color: var(--heading); }
+  .dock a[aria-current='page'] {
+    color: var(--heading);
+    background: color-mix(in srgb, var(--heading) 12%, transparent);
   }
-  @media (prefers-reduced-motion: reduce) {
-    .icon-link::after { transition: opacity 0.15s ease; }
+  /* Phones: the pill becomes a tab bar at the bottom of the screen, in reach
+     of a thumb, with each label under its icon. */
+  @media (max-width: 36rem) {
+    .dock-space { height: 0; }
+    .dock {
+      top: auto;
+      bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+      width: calc(100vw - var(--space-6));
+      max-width: 26rem;
+    }
+    li { flex: 1; min-width: 0; }
+    .dock a {
+      flex-direction: column;
+      justify-content: center;
+      gap: var(--space-1);
+      height: 3.25rem;
+      padding: 0;
+      font-size: var(--text-label);
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      /* Small type on a blurred bar needs more contrast than --muted. */
+      color: color-mix(in srgb, var(--text) 78%, var(--muted));
+    }
+    .dock svg { width: 22px; height: 22px; stroke-width: 2.4; }
   }
+  /* The photo viewer takes the whole screen; the pill steps aside. */
+  :global(body:has(.lb-backdrop[data-open])) .dock { display: none; }
+  @media print { .dock { display: none; } }
+  @media (prefers-reduced-motion: reduce) { .dock a { transition: none; } }
 </style>

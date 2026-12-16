@@ -172,7 +172,7 @@ const island = JSON.stringify(
     {featured && (
       <Fragment>
         <section class="container summary-strip">
-          <dl class="figures">
+          <dl class="stat-strip">
             <div>
               <dt>Screenings</dt>
               <dd>{n(watches.length)}</dd>
@@ -187,7 +187,7 @@ const island = JSON.stringify(
               <div>
                 <dt>Average rating</dt>
                 <dd>
-                  {avgRating} <span class="muted">/ 5</span>
+                  {avgRating} <span class="unit">/ 5</span>
                 </dd>
               </div>
             )}
@@ -352,35 +352,10 @@ const island = JSON.stringify(
 )}
 
 <style>
-  .nothing { margin: 2rem 0; }
+  .nothing { margin: var(--space-6) 0; }
 
   /* --- Year figures ------------------------------------------------------ */
-  .summary-strip { margin-top: 2rem; }
-  .figures {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-    gap: 1.1rem 1.5rem;
-    margin: 0;
-    padding: 1.1rem 0;
-    border-top: 1px solid var(--rule);
-    border-bottom: 1px solid var(--rule);
-  }
-  .figures dt {
-    font-family: var(--mono);
-    font-size: 0.68rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-  .figures dd {
-    margin: 0.15rem 0 0;
-    font-family: var(--sans);
-    font-size: clamp(1.4rem, 3vw, 2rem);
-    line-height: 1.15;
-    color: var(--heading);
-    font-variant-numeric: tabular-nums;
-  }
-  .figures dd .muted { font-size: 0.6em; }
+  .summary-strip { margin-top: var(--space-6); }
 
   /* --- Marquee ----------------------------------------------------------- */
   .marquee {
@@ -388,7 +363,7 @@ const island = JSON.stringify(
     grid-template-columns: minmax(9rem, 15rem) minmax(0, 1fr);
     gap: clamp(1.25rem, 4vw, 3rem);
     align-items: center;
-    margin-top: 2.5rem;
+    margin-top: var(--space-7);
     padding: clamp(1.25rem, 3vw, 2.25rem);
     border: 1px solid var(--rule);
     /* The poster's own colour, washed across the bill. */
@@ -408,40 +383,40 @@ const island = JSON.stringify(
   .film {
     font-family: var(--sans);
     font-weight: 400;
-    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-size: var(--text-title);
     line-height: 1.02;
     letter-spacing: -0.015em;
     color: var(--heading);
-    margin: 0.6rem 0 0.7rem;
+    margin: var(--space-2) 0 var(--space-3);
     text-wrap: balance;
   }
   .credits {
     margin: 0;
     font-family: var(--mono);
-    font-size: 0.78rem;
+    font-size: var(--text-label);
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--text);
   }
   .tagline {
-    margin: 1rem 0 0;
+    margin: var(--space-4) 0 0;
     max-width: 34rem;
     font-family: var(--sans);
     font-style: italic;
-    font-size: 1.15rem;
+    font-size: var(--text-subheading);
     line-height: 1.4;
   }
-  .genres { margin: 0.6rem 0 0; font-size: 0.9rem; }
+  .genres { margin: var(--space-2) 0 0; font-size: var(--text-small); }
   .verdict {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.6rem 1.25rem;
-    margin: 1.4rem 0 0;
+    gap: var(--space-2) var(--space-5);
+    margin: var(--space-5) 0 0;
   }
   .stars { color: var(--accent-text); letter-spacing: 0.12em; }
-  .verdict .stars { font-size: 1.3rem; }
-  .swatches { display: inline-flex; gap: 0.25rem; }
+  .verdict .stars { font-size: var(--text-subheading); }
+  .swatches { display: inline-flex; gap: var(--space-1); }
   /* :global — the script swaps in chips that carry no scope attribute. */
   .swatches :global(i) {
     display: block;
@@ -451,17 +426,17 @@ const island = JSON.stringify(
   }
   .more {
     font-family: var(--mono);
-    font-size: 0.7rem;
+    font-size: var(--text-label);
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--accent-text);
   }
   .stamp {
     display: inline-block;
-    margin-left: 0.6rem;
-    padding: 0.05rem 0.4rem;
+    margin-left: var(--space-2);
+    padding: var(--space-1) var(--space-2);
     font-family: var(--mono);
-    font-size: 0.62rem;
+    font-size: var(--text-micro);
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--accent-text);
@@ -475,10 +450,10 @@ const island = JSON.stringify(
   /* --- Film strip -------------------------------------------------------- */
   .strip {
     display: flex;
-    gap: 0.35rem;
+    gap: var(--space-1);
     list-style: none;
-    margin: 1.25rem 0 0;
-    padding: 0.85rem 0.6rem;
+    margin: var(--space-5) 0 0;
+    padding: var(--space-4) var(--space-2);
     overflow-x: auto;
     scroll-snap-type: x proximity;
     background-color: #050505;
@@ -513,8 +488,8 @@ const island = JSON.stringify(
     object-fit: cover;
   }
   .cell .blank {
-    padding: 0.3rem;
-    font-size: 0.55rem;
+    padding: var(--space-1);
+    font-size: var(--text-micro);
     line-height: 1.2;
     color: var(--muted);
     background: var(--surface);
@@ -528,27 +503,27 @@ const island = JSON.stringify(
   }
 
   /* --- Controls ---------------------------------------------------------- */
-  .controls { margin-top: 3rem; }
+  .controls { margin-top: var(--space-7); }
   .chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-top: 1.25rem;
+    gap: var(--space-2);
+    margin-top: var(--space-5);
   }
   .chip {
     font-family: var(--mono);
-    font-size: 0.72rem;
+    font-size: var(--text-label);
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--muted);
     background: none;
     border: 1px solid var(--rule);
     border-radius: 999px;
-    padding: 0.55rem 0.9rem;
+    padding: var(--space-2) var(--space-4);
     min-height: 2.4rem;
     cursor: pointer;
   }
-  .chip span { opacity: 0.65; margin-left: 0.25rem; }
+  .chip span { opacity: 0.65; margin-left: var(--space-1); }
   .chip:hover { color: var(--heading); border-color: var(--muted); }
   .chip[aria-pressed='true'] {
     color: var(--bg);
@@ -560,7 +535,7 @@ const island = JSON.stringify(
   .diary {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
-    gap: 0.75rem;
+    gap: var(--space-3);
     list-style: none;
     margin: 0;
     padding: 0;
@@ -592,58 +567,58 @@ const island = JSON.stringify(
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 0.8rem 0.4rem;
+    padding: var(--space-3) var(--space-2);
     font-family: var(--mono);
     text-transform: uppercase;
     /* The tear line. */
     border-right: 1px dashed var(--muted);
   }
   .mon {
-    font-size: 0.66rem;
+    font-size: var(--text-label);
     letter-spacing: 0.16em;
     color: var(--muted);
   }
   .day {
     font-family: var(--sans);
-    font-size: 1.9rem;
+    font-size: var(--text-title);
     line-height: 1;
     color: var(--heading);
   }
   .no {
-    margin-top: 0.35rem;
-    font-size: 0.56rem;
+    margin-top: var(--space-1);
+    font-size: var(--text-micro);
     letter-spacing: 0.1em;
     color: var(--muted);
   }
   .body {
     display: flex;
     flex-direction: column;
-    gap: 0.15rem;
+    gap: var(--space-1);
     min-width: 0;
-    padding: 0.8rem 0.9rem;
+    padding: var(--space-3) var(--space-4);
   }
   .title {
     font-family: var(--sans);
-    font-size: 1.2rem;
+    font-size: var(--text-subheading);
     line-height: 1.2;
     color: var(--heading);
   }
   .yr {
     font-family: var(--mono);
-    font-size: 0.68rem;
+    font-size: var(--text-label);
     letter-spacing: 0.06em;
     color: var(--muted);
   }
-  .line { font-size: 0.82rem; }
+  .line { font-size: var(--text-small); }
   .foot {
     display: flex;
     align-items: center;
     margin-top: auto;
-    padding-top: 0.35rem;
+    padding-top: var(--space-1);
     min-height: 1.6rem;
   }
-  .foot .stars { font-size: 0.85rem; }
-  .none { margin: 1rem 0 0; }
+  .foot .stars { font-size: var(--text-small); }
+  .none { margin: var(--space-4) 0 0; }
 
   /* --- Serials ----------------------------------------------------------- */
   .serials {
@@ -656,8 +631,8 @@ const island = JSON.stringify(
     display: grid;
     grid-template-columns: minmax(0, 1.2fr) minmax(4rem, 1fr) auto;
     align-items: center;
-    gap: 1rem;
-    padding: 0.75rem 0;
+    gap: var(--space-4);
+    padding: var(--space-3) 0;
     border-bottom: 1px solid var(--rule);
   }
   a.serial[href]:hover .title { color: var(--accent-text); }
@@ -672,7 +647,7 @@ const island = JSON.stringify(
   }
   .eps {
     font-family: var(--mono);
-    font-size: 0.7rem;
+    font-size: var(--text-label);
     letter-spacing: 0.06em;
     text-transform: uppercase;
     white-space: nowrap;

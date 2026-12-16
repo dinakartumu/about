@@ -31,10 +31,10 @@ const { current, year } = Astro.props;
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0.35rem 0.6rem;
+    gap: var(--space-1) var(--space-2);
   }
-  .sections { display: inline-flex; flex-wrap: wrap; gap: 0.35rem 1rem; }
-  a { color: var(--muted); padding: 0.2rem 0; }
+  .sections { display: inline-flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
+  a { color: var(--muted); padding: var(--space-1) 0; }
   a:hover { color: var(--heading); }
   a[aria-current='page'] {
     color: var(--accent-text);

@@ -36,22 +36,22 @@ import { ARCHIVE_SECTIONS } from '../lib/archive';
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: baseline;
-    gap: 0.25rem 1.5rem;
-    padding: 1.6rem 0;
+    gap: var(--space-1) var(--space-5);
+    padding: var(--space-5) 0;
     border-bottom: 1px solid var(--rule);
     transition: padding-left 0.18s;
   }
-  .sections a:hover { padding-left: 0.6rem; }
+  .sections a:hover { padding-left: var(--space-2); }
   .go {
     font-family: var(--mono);
-    font-size: 0.72rem;
+    font-size: var(--text-label);
     letter-spacing: 0.1em;
     color: var(--muted);
   }
   .name {
     font-family: var(--sans);
-    font-size: clamp(1.9rem, 4.5vw, 3rem);
-    line-height: 1.05;
+    font-size: var(--text-title);
+    line-height: 1.15;
     letter-spacing: -0.015em;
     color: var(--heading);
   }

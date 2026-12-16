@@ -57,7 +57,7 @@ const lightboxItems = photos.map((p) => ({
     <header>
       <h1>{title}</h1>
       {description && <p class="muted">{description}</p>}
-      <p class="muted count">{photos.length} photos</p>
+      <p class="stat-line count"><strong>{photos.length}</strong> photos</p>
     </header>
 
     {laidOut.map((section) => (
@@ -88,29 +88,32 @@ const lightboxItems = photos.map((p) => ({
 </Layout>
 
 <style>
-  header { max-width: 44rem; margin: 0 auto 2rem; text-align: center; }
-  header h1 { margin: 0 0 0.25rem; }
-  .count { font-size: 0.85rem; }
+  /* Left-aligned like every other page's title; the description keeps a
+     readable measure. */
+  header { margin: 0 0 var(--space-6); }
+  header h1 { margin: 0 0 var(--space-2); }
+  header p { max-width: 44rem; margin: 0; }
+  .count { margin-top: var(--space-1); }
 
   /* Sets without sections render as a single .movement with no heading, so
      the sibling selector leaves their spacing exactly as it was. */
-  .movement + .movement { margin-top: 4.5rem; }
+  .movement + .movement { margin-top: var(--space-8); }
   /* Weight, line-height and colour come from the global h1/h2/h3 rule. */
   .movement h2 {
-    margin: 0 0 1.5rem;
-    font-size: clamp(1.35rem, 2.5vw, 1.75rem);
+    margin: 0 0 var(--space-5);
+    font-size: var(--text-heading);
     letter-spacing: -0.01em;
     scroll-margin-top: 1.5rem;
   }
 
-  .photos { display: flex; flex-direction: column; gap: 2.5rem; }
+  .photos { display: flex; flex-direction: column; gap: var(--space-7); }
   .row.pair {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 1.25rem;
+    gap: var(--space-5);
     align-items: start;
   }
   @media (max-width: 40rem) {
-    .row.pair { grid-template-columns: 1fr; gap: 2.5rem; }
+    .row.pair { grid-template-columns: 1fr; gap: var(--space-7); }
   }
 </style>
