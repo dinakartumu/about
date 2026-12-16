@@ -88,7 +88,7 @@ const linkAttrs = (link: string | null) =>
                 <span class="name">{t.name}</span>
                 <span class="sub">{t.detail}</span>
               </span>
-              <span class="plays">{plays(t.playcount)}</span>
+              <span class="stat-count">{plays(t.playcount)}</span>
             </a>
           </li>
         ))}
@@ -145,12 +145,6 @@ const linkAttrs = (link: string | null) =>
   .tracks li { break-inside: avoid; border-bottom: 1px solid var(--rule); }
   .row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; min-height: 2.75rem; }
   .meta { flex: 1; min-width: 0; }
-  .plays {
-    white-space: nowrap;
-    font-size: var(--text-small);
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
 
   @media (max-width: 52rem) {
     .albums { grid-template-columns: repeat(3, minmax(0, 1fr)); }

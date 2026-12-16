@@ -281,7 +281,7 @@ const plural = (v: number, one: string, many: string) => `${n(v)} ${v === 1 ? on
                           <span class="icon" aria-hidden="true"></span>
                         )}
                         <span class="venue">{v.name}</span>
-                        <span class="count muted">{n(v.count)}</span>
+                        <span class="stat-count">{n(v.count)}</span>
                       </li>
                     ))}
                   </ol>
@@ -321,7 +321,7 @@ const plural = (v: number, one: string, many: string) => `${n(v)} ${v === 1 ? on
                   )}
                   <span class="venue">{c.name}</span>
                   <span class="meter" aria-hidden="true"><i style={`width:${c.share}%`}></i></span>
-                  <span class="count muted">{n(c.count)}</span>
+                  <span class="stat-count">{n(c.count)}</span>
                 </li>
               ))}
             </ol>
@@ -483,10 +483,6 @@ const plural = (v: number, one: string, many: string) => `${n(v)} ${v === 1 ? on
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .count {
-    font-size: var(--text-small);
-    font-variant-numeric: tabular-nums;
   }
   .album {
     display: flex;

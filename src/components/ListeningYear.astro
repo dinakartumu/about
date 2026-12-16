@@ -247,7 +247,7 @@ const n = (v: number) => v.toLocaleString('en-US');
                 )}
                 <span class="name">{a.name}</span>
                 <Sparkline values={sparkSeries[a.name] ?? []} ariaLabel={`Plays over time for ${a.name}`} />
-                <span class="plays muted">{n(a.playcount)}</span>
+                <span class="plays stat-count">{n(a.playcount)}</span>
               </a>
             </li>
           ))}
@@ -288,7 +288,7 @@ const n = (v: number) => v.toLocaleString('en-US');
                 <span class="name">{t.name}</span>
                 <span class="sub muted">{t.detail}</span>
               </span>
-              <span class="plays muted">{plays(t.playcount)}</span>
+              <span class="plays stat-count">{plays(t.playcount)}</span>
             </a>
           </li>
         ))}
@@ -454,12 +454,7 @@ const n = (v: number) => v.toLocaleString('en-US');
   }
   .meta { display: flex; flex-direction: column; flex: 1; min-width: 0; }
   .sub { font-size: var(--text-small); }
-  .plays {
-    margin-left: auto;
-    white-space: nowrap;
-    font-size: var(--text-small);
-    font-variant-numeric: tabular-nums;
-  }
+  .plays { margin-left: auto; }
   .artists :global(.spark) { flex: 0 0 72px; width: 72px; color: var(--muted); }
   .tracks { columns: 2; column-gap: var(--space-7); }
   .tracks li { break-inside: avoid; border-top: 0 !important; border-bottom: 1px solid var(--rule); }
@@ -604,7 +599,7 @@ const n = (v: number) => v.toLocaleString('en-US');
       `<li>${wrap(
         a.link,
         'row',
-        `<span class="rank">${a.rank}</span>${avatar(a)}<span class="name">${esc(a.name)}</span>${spark(a)}<span class="plays muted">${n(a.playcount)}</span>`
+        `<span class="rank">${a.rank}</span>${avatar(a)}<span class="name">${esc(a.name)}</span>${spark(a)}<span class="plays stat-count">${n(a.playcount)}</span>`
       )}</li>`;
 
     const albumLi = (a: Item) =>
@@ -623,7 +618,7 @@ const n = (v: number) => v.toLocaleString('en-US');
       `<li>${wrap(
         t.link,
         'row',
-        `<span class="rank">A${t.rank}</span><span class="meta"><span class="name">${esc(t.name)}</span><span class="sub muted">${esc(t.detail)}</span></span><span class="plays muted">${plays(t.playcount)}</span>`
+        `<span class="rank">A${t.rank}</span><span class="meta"><span class="name">${esc(t.name)}</span><span class="sub muted">${esc(t.detail)}</span></span><span class="plays stat-count">${plays(t.playcount)}</span>`
       )}</li>`;
 
     // Astro scopes this component's CSS with a data attribute; rows rendered
