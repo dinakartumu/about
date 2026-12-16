@@ -39,6 +39,33 @@
   color-scheme: dark;
   /* One typeface for titles and body; small labels use --mono. */
   font-family: var(--sans);
+
+  /* --- The design system: every size on the site comes from these. ---
+     See /styleguide (dev only) for each one in use. */
+
+  /* Type: seven steps. A page title is always the largest thing on its
+     page; nothing sits between two steps. */
+  --text-display: clamp(2.5rem, 6vw, 3.5rem); /* page titles */
+  --text-title: clamp(1.625rem, 3.2vw, 2rem); /* big card titles */
+  --text-heading: 1.5rem; /* section headings */
+  --text-subheading: 1.25rem; /* small card titles, the nav name */
+  --text-body: 1.0625rem; /* paragraphs */
+  --text-small: 0.875rem; /* captions, counts, secondary lines */
+  --text-label: 0.72rem; /* mono uppercase labels */
+
+  /* Spacing: eight steps — 4, 8, 12, 16, 24, 32, 48, 72px. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4.5rem;
+
+  /* Corners: small for controls and chips, large for cards and images. */
+  --radius-sm: 6px;
+  --radius-lg: 16px;
 }
 
 :root[data-theme='light'] {
@@ -60,7 +87,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-size: 1.0625rem;
+  font-size: var(--text-body);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
@@ -77,9 +104,46 @@ h1, h2, h3 {
   color: var(--heading);
 }
 
+h2 { font-size: var(--text-heading); }
+h3 { font-size: var(--text-subheading); }
+
 /* Consistent page chrome: same top/bottom rhythm and title treatment everywhere */
-main { padding: 1.5rem 0 2rem; }
-main h1 { font-size: 2.5rem; margin: 0 0 1.5rem; }
+main { padding: var(--space-5) 0 var(--space-6); }
+/* The page title: one size, one gap beneath it, on every page. */
+main h1 {
+  font-size: var(--text-display);
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+  margin: 0 0 var(--space-6);
+  text-wrap: balance;
+}
+
+/* The type steps as classes, for text that isn't a heading element. */
+.text-display { font-size: var(--text-display); line-height: 1.05; letter-spacing: -0.015em; color: var(--heading); }
+.text-title { font-size: var(--text-title); line-height: 1.15; letter-spacing: -0.015em; color: var(--heading); }
+.text-heading { font-size: var(--text-heading); line-height: 1.2; letter-spacing: -0.01em; color: var(--heading); }
+.text-subheading { font-size: var(--text-subheading); line-height: 1.25; letter-spacing: -0.01em; color: var(--heading); }
+.text-small { font-size: var(--text-small); }
+.text-label {
+  font-family: var(--mono);
+  font-size: var(--text-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* In the page for search engines and screen readers, not on screen. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
 
 img { display: block; max-width: 100%; height: auto; }
 
@@ -95,7 +159,7 @@ img { display: block; max-width: 100%; height: auto; }
    listening, movies, places and activities pages. */
 .kicker {
   font-family: var(--mono);
-  font-size: 0.72rem;
+  font-size: var(--text-label);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
@@ -107,8 +171,8 @@ main h1.display,
 .display {
   font-family: var(--sans);
   font-weight: 400;
-  font-size: clamp(2.25rem, 6vw, 4.25rem);
-  line-height: 1.02;
+  font-size: var(--text-display);
+  line-height: 1.05;
   letter-spacing: -0.015em;
   color: var(--heading);
   margin: 0.5rem 0 1rem;
@@ -120,7 +184,7 @@ main h1.display,
   align-items: baseline;
   gap: 0.75rem;
   font-family: var(--mono);
-  font-size: 0.72rem;
+  font-size: var(--text-label);
   font-weight: 400;
   letter-spacing: 0.14em;
   text-transform: uppercase;
