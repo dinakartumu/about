@@ -22,7 +22,7 @@ export const profile = {
   work: [
     { role: 'Founding Engineer', org: 'Pageloop', where: 'Bengaluru', period: '2024 — Present' },
     { role: 'Founding Engineer', org: 'Liscio', where: 'Remote', period: '2017 — 2023' },
-    { role: 'Front End Developer', org: 'Wooter', where: 'New York', period: '2015 — 2017' },
+    { role: 'Front End Developer', org: 'Wooter', where: 'New York', period: '2015 — 2016' },
   ],
   education: [
     { degree: 'M.S., Computer Science', org: 'New York Institute of Technology', period: '2013 — 2015' },
