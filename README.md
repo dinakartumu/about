@@ -10,3 +10,4 @@ Personal site built with Astro. Photos served from Cloudflare R2.
 ## Gotchas
 
 - Astro's content-layer cache lives in `node_modules/.astro` and survives manifest deletion/rename — deleted or renamed photoset manifests can keep showing up in builds. After deleting or renaming a manifest in `src/content/photosets/`, run `rm -rf node_modules/.astro` (or `npx astro sync --force`) before rebuilding. The same applies to CI build caches that persist `node_modules`.
+- Builds should take well under a minute. If they get slow, past-year API responses are probably missing from `rewind-cache/`: run `npm run cache:warm` and commit the result. Do this after importing a photoset, and each January.
