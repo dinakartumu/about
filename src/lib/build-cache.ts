@@ -17,15 +17,18 @@
  * which is just a build with REWIND_CACHE_WRITE=1 — recording real traffic
  * beats maintaining a second list of URLs that would drift from the components.
  *
- * Re-warm when either of these happens:
+ * Re-warm when any of these happens:
  *
+ *   - After adding a photo set, or anything else that asks about past years. Each
+ *     soundtrack makes two calls per walk or photo day; left uncached, they once
+ *     added four minutes to every build.
  *   - After a backfill. "Closed" means "no longer accruing new data", not
  *     "never edited". The Spotify import that added 2013-2017 rewrote history;
  *     a warm cache would have gone on serving the pre-import numbers.
  *   - Each January. The year that just ended is now closed but uncached, so
  *     builds quietly pay for it live until the shard exists.
  *
- * Neither is urgent: a miss falls through to a live fetch, so a stale or
+ * None is urgent: a miss falls through to a live fetch, so a stale or
  * absent cache costs build time, never correctness.
  */
 
