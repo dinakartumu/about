@@ -34,6 +34,25 @@ const ldBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 // "<" is escaped so no text in the data can close the script element.
 const ldJson = (block: object) => JSON.stringify(block).replace(/</g, '\\u003c');
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
+// Load the next page before it's clicked (Chrome and Edge; others ignore it).
+// The nav's pages are light, so a hover renders them in full; everything else
+// is only downloaded, so maps and photos don't load for a page nobody opens.
+// These must be speculation rules: Cloudflare refuses <link rel="prefetch">,
+// which is what Astro's own prefetch option uses.
+const speculation = JSON.stringify({
+  prerender: [
+    {
+      where: { and: [{ selector_matches: '.dock a' }, { not: { href_matches: Astro.url.pathname } }] },
+      eagerness: 'moderate',
+    },
+  ],
+  prefetch: [
+    {
+      where: { and: [{ href_matches: '/*' }, { not: { selector_matches: '.dock a' } }, { not: { href_matches: '/*.md' } }] },
+      eagerness: 'moderate',
+    },
+  ],
+});
 // Square images (e.g. a profile photo) look best as a small summary card;
 // wide images use the large-image card.
 const twitterCard = image && imageWidth !== imageHeight ? 'summary_large_image' : 'summary';
@@ -83,6 +102,7 @@ const twitterCard = image && imageWidth !== imageHeight ? 'summary_large_image' 
     </script>
     {ldBlocks.map((block) => <script type="application/ld+json" is:inline set:html={ldJson(block)} />)}
     <link rel="preload" href={alloUrl} as="font" type="font/woff2" crossorigin />
+    {import.meta.env.PROD && <script type="speculationrules" is:inline set:html={speculation} />}
     <title>{title}</title>
   </head>
   <body>

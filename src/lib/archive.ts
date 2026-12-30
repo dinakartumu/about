@@ -250,18 +250,19 @@ export function stampTilt(name: string): number {
 
 /**
  * The log's sections, in the order they are listed everywhere: the nav's
- * single Log entry, the /log index, and the switcher on each page.
+ * single Log entry, the /log index, and the switcher on each page. Site links
+ * end in a slash: without it Cloudflare Pages answers with a redirect first.
  */
 export const ARCHIVE_SECTIONS = [
-  { title: 'Movement', href: '/activities' },
-  { title: 'Cinema', href: '/movies' },
-  { title: 'Music', href: '/listening' },
-  { title: 'Places', href: '/places' },
+  { title: 'Movement', href: '/activities/' },
+  { title: 'Cinema', href: '/movies/' },
+  { title: 'Music', href: '/listening/' },
+  { title: 'Places', href: '/places/' },
 ] as const;
 
 /** True for /log and every page under a section. */
 export const inArchive = (pathname: string) =>
-  pathname.startsWith('/log') || ARCHIVE_SECTIONS.some((s) => pathname.startsWith(s.href));
+  ['/log/', ...ARCHIVE_SECTIONS.map((s) => s.href)].some((href) => `${pathname}/`.startsWith(href));
 
 /**
  * One list out of a year's top list and its months' top lists. The year list

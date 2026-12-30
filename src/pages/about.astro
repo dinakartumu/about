@@ -64,7 +64,7 @@ const url = (path: string) => new URL(path, Astro.site).href;
           loading="lazy"
           decoding="async"
         />
-        <figcaption>{banner.title} · <a href={`/photos/${banner.slug}`}>see the set</a></figcaption>
+        <figcaption>{banner.title} · <a href={`/photos/${banner.slug}/`}>see the set</a></figcaption>
       </figure>
     )}
 
@@ -81,7 +81,7 @@ const url = (path: string) => new URL(path, Astro.site).href;
     {trio.length > 0 && (
       <div class="trio container">
         {trio.map(({ photo, slug }) => (
-          <a href={`/photos/${slug}`}>
+          <a href={`/photos/${slug}/`}>
             <img
               src={photoUrl(photo.id, { width: 800, height: 600, fit: 'cover' })}
               width="800"
@@ -96,7 +96,7 @@ const url = (path: string) => new URL(path, Astro.site).href;
     )}
 
     <div class="body container">
-      <p><a class="more" href="/photos">Browse all the photosets →</a></p>
+      <p><a class="more" href="/photos/">Browse all the photosets →</a></p>
     </div>
 
     <section class="body container">

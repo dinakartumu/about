@@ -10,7 +10,7 @@ import { hostOf, projects } from '../../lib/projects';
 // A project with its own page links there; the others go where `href` says.
 const list = projects.map((p) => ({
   ...p,
-  href: p.slug ? `/projects/${p.slug}` : p.href,
+  href: p.slug ? `/projects/${p.slug}/` : p.href,
 }));
 ---
 <Layout title="Projects · Dinakar Tumu">
