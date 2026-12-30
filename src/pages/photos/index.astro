@@ -58,7 +58,7 @@ const coverSrcset = (id: string) =>
         <ul class="sets" role="list">
           {sets.filter((s) => s.year === year).map((s) => (
             <li>
-              <a class="set" href={`/photos/${s.slug}`}>
+              <a class="set" href={`/photos/${s.slug}/`}>
                 <span class="caption">
                   <span class="title">{s.title}</span>
                   <span class="meta">

@@ -21,7 +21,7 @@ const srcset = COVER_WIDTHS.map(
   (w) => `${photoUrl(cover, { width: w, fit: 'scale-down' })} ${w}w`
 ).join(', ');
 ---
-<a class="card" href={`/photos/${slug}`}>
+<a class="card" href={`/photos/${slug}/`}>
   <img
     src={src}
     srcset={srcset}

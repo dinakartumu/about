@@ -12,7 +12,7 @@ interface Props {
 const { basePath, years, current } = Astro.props;
 
 const newest = Math.max(...years);
-const hrefFor = (year: number) => (year === newest ? basePath : `${basePath}/${year}/`);
+const hrefFor = (year: number) => (year === newest ? `${basePath}/` : `${basePath}/${year}/`);
 ---
 <nav class="year-nav" aria-label="Year">
   <ul>

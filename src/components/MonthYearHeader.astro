@@ -53,7 +53,7 @@ const MONTHS = [
 ];
 
 const newest = Math.max(...years);
-const hrefForYear = (y: number) => (y === newest ? basePath : `${basePath}/${y}/`);
+const hrefForYear = (y: number) => (y === newest ? `${basePath}/` : `${basePath}/${y}/`);
 
 const noun = (n: number) => (n === 1 ? nounSingular : nounPlural);
 

@@ -68,6 +68,10 @@
   /* Corners: small for controls and chips, large for cards and images. */
   --radius-sm: 6px;
   --radius-lg: 16px;
+
+  /* Motion: things arriving, and things sliding into place. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-slide: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 :root[data-theme='light'] {
@@ -259,6 +263,23 @@ main h1.display,
 :where(a, button, [tabindex]):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
+}
+
+/* --- Page changes: like switching tabs on a phone. ---
+   The page fades over quickly while the nav stays put and its highlight
+   slides to the new tab. Everything hangs off the "page" type so the photo
+   viewer's own view transitions are left alone. */
+@view-transition { navigation: auto; types: page; }
+:root:active-view-transition-type(page) {
+  .dock { view-transition-name: dock; }
+  .dock a[aria-current='page']::before { view-transition-name: dock-highlight; }
+  &::view-transition-old(root) { animation-duration: 0.12s; animation-timing-function: var(--ease-out); }
+  &::view-transition-new(root) { animation-duration: 0.2s; animation-timing-function: var(--ease-out); }
+  &::view-transition-group(dock) { animation: none; }
+  &::view-transition-group(dock-highlight) { animation-duration: 0.28s; animation-timing-function: var(--ease-slide); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:active-view-transition-type(page)::view-transition-group(dock-highlight) { animation: none; }
 }
 
 /* `hidden` must win over any component rule that sets `display`. */

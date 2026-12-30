@@ -46,7 +46,7 @@ const now = new Date();
 const years: number[] = [];
 for (let y = now.getUTCFullYear(); y >= LISTENING_FIRST_YEAR; y--) years.push(y);
 const newestYear = years[0];
-const hrefForYear = (y: number) => (y === newestYear ? '/listening' : `/listening/${y}/`);
+const hrefForYear = (y: number) => (y === newestYear ? '/listening/' : `/listening/${y}/`);
 
 const headline = yearHeadline(await rewindFetch<YearJson>(`/v1/listening/year/${year}`));
 

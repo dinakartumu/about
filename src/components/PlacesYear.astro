@@ -287,7 +287,7 @@ const plural = (v: number, one: string, many: string) => `${n(v)} ${v === 1 ? on
                   </ol>
                 )}
                 {c.photoset && (
-                  <a class="album" href={`/photos/${c.photoset.slug}`}>
+                  <a class="album" href={`/photos/${c.photoset.slug}/`}>
                     <img
                       src={photoUrl(c.photoset.cover, { width: 640, height: 400, fit: 'cover' })}
                       alt=""
