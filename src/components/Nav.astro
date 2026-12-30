@@ -95,9 +95,18 @@ const isCurrent = (href: string) =>
     padding: var(--space-1);
     border: 1px solid color-mix(in srgb, var(--heading) 12%, transparent);
     border-radius: 999px;
-    background: color-mix(in srgb, var(--surface) 78%, transparent);
-    -webkit-backdrop-filter: blur(16px) saturate(1.4);
-    backdrop-filter: blur(16px) saturate(1.4);
+    /* Frosted glass: clear enough that the page's colours show through, blurred
+       enough that its shapes don't compete with the labels. What's behind is
+       dimmed so the labels stay readable (4.5:1) even over a white sky; the
+       light theme gets there with a more solid pane instead. */
+    background: color-mix(in srgb, var(--surface) 55%, transparent);
+    -webkit-backdrop-filter: blur(24px) saturate(1.8) brightness(0.6);
+    backdrop-filter: blur(24px) saturate(1.8) brightness(0.6);
+  }
+  :global(:root[data-theme='light']) .dock {
+    background: color-mix(in srgb, var(--surface) 68%, transparent);
+    -webkit-backdrop-filter: blur(24px) saturate(1.8);
+    backdrop-filter: blur(24px) saturate(1.8);
   }
   ul { display: flex; gap: 2px; list-style: none; margin: 0; padding: 0; }
   .dock a {
@@ -112,7 +121,8 @@ const isCurrent = (href: string) =>
     font-weight: 500;
     line-height: 1;
     white-space: nowrap;
-    color: var(--muted);
+    /* Small type on glass needs more contrast than --muted. */
+    color: color-mix(in srgb, var(--text) 78%, var(--muted));
     transition: color 0.15s;
   }
   .dock svg { flex: none; stroke-width: 2.2; transition: transform 0.12s var(--ease-out); }
@@ -151,13 +161,12 @@ const isCurrent = (href: string) =>
       font-size: var(--text-label);
       font-weight: 600;
       letter-spacing: 0.01em;
-      /* Small type on a blurred bar needs more contrast than --muted. */
-      color: color-mix(in srgb, var(--text) 78%, var(--muted));
     }
     .dock svg { width: 22px; height: 22px; stroke-width: 2.4; }
   }
   /* The photo viewer takes the whole screen; the pill steps aside. */
   :global(body:has(.lb-backdrop[data-open])) .dock { display: none; }
+  @media (prefers-reduced-transparency: reduce) { .dock, :global(:root[data-theme='light']) .dock { background: var(--surface); } }
   @media print { .dock { display: none; } }
   @media (prefers-reduced-motion: reduce) { .dock a, .dock svg { transition: none; } .dock a:active svg { transform: none; } }
 </style>
