@@ -34,21 +34,22 @@ const ldBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 // "<" is escaped so no text in the data can close the script element.
 const ldJson = (block: object) => JSON.stringify(block).replace(/</g, '\\u003c');
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
-// Load the next page before it's clicked (Chrome and Edge; others ignore it).
-// The nav's pages are light, so a hover renders them in full; everything else
-// is only downloaded, so maps and photos don't load for a page nobody opens.
-// These must be speculation rules: Cloudflare refuses <link rel="prefetch">,
-// which is what Astro's own prefetch option uses.
+// Render the next page in full while its link is hovered, so opening it is
+// near-instant (Chrome and Edge; others ignore it). Prerender, not prefetch:
+// Cloudflare answers this site's prefetches, from here or from
+// <link rel="prefetch">, with a 503, but lets prerenders through. Anything
+// expensive should wait for `prerenderingchange`, as the movement map does.
 const speculation = JSON.stringify({
   prerender: [
     {
-      where: { and: [{ selector_matches: '.dock a' }, { not: { href_matches: Astro.url.pathname } }] },
-      eagerness: 'moderate',
-    },
-  ],
-  prefetch: [
-    {
-      where: { and: [{ href_matches: '/*' }, { not: { selector_matches: '.dock a' } }, { not: { href_matches: '/*.md' } }] },
+      where: {
+        and: [
+          { href_matches: '/*' },
+          { not: { href_matches: Astro.url.pathname } },
+          { not: { href_matches: '/*.md' } },
+          { not: { href_matches: '/cdn-cgi/*' } },
+        ],
+      },
       eagerness: 'moderate',
     },
   ],

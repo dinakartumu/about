@@ -841,6 +841,14 @@ const n = (v: number) => v.toLocaleString('en-US');
     const chips = Array.from(root.querySelectorAll<HTMLButtonElement>('.chip'));
     const sections = Array.from(root.querySelectorAll<HTMLElement>('[data-section]'));
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    /** Run now, or once the visitor arrives if this page is being prerendered. */
+    const whenOpened = (run: () => void) => {
+      if ((document as Document & { prerendering?: boolean }).prerendering) {
+        document.addEventListener('prerenderingchange', run, { once: true });
+      } else {
+        run();
+      }
+    };
 
     // --- Shared state: two filters, one city, at most one picked route -----
     let month: number | null = null;
@@ -1189,7 +1197,8 @@ const n = (v: number) => v.toLocaleString('en-US');
         });
       };
 
-      // Load the map library only when the map is about to be seen.
+      // Load the map library only when the map is about to be seen, and never
+      // for a page that is only being prerendered.
       let started = false;
       const begin = () => {
         if (started) return;
@@ -1209,9 +1218,9 @@ const n = (v: number) => v.toLocaleString('en-US');
           },
           { rootMargin: '300px' }
         );
-        near.observe(frame);
+        whenOpened(() => near.observe(frame));
       } else {
-        begin();
+        whenOpened(begin);
       }
     }
 
@@ -1228,7 +1237,9 @@ const n = (v: number) => v.toLocaleString('en-US');
         },
         { rootMargin: '0px 0px -8% 0px' }
       );
-      for (const li of items) seen.observe(li);
+      whenOpened(() => {
+        for (const li of items) seen.observe(li);
+      });
     }
   }
 </script>
