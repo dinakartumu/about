@@ -1,6 +1,7 @@
 ---
 import MoviesYear from '../../components/MoviesYear.astro';
 import Layout from '../../layouts/Layout.astro';
+import { yearPage } from '../../lib/log-pages';
 import { rewindFetch, trendsFirstYear, wideTrendsPath } from '../../lib/rewind';
 
 export async function getStaticPaths() {
@@ -17,10 +18,12 @@ export async function getStaticPaths() {
 }
 
 const year = Number(Astro.params.year);
+const meta = await yearPage('movies', year);
 ---
 <Layout
-  title={`Movies ${year} · Dinakar Tumu`}
-  description={`What Dinakar Tumu watched in ${year} — films with ratings and a monthly chart.`}
+  title={meta.title}
+  description={meta.description}
+  image={meta.image && new URL(meta.image, Astro.site).href}
 >
   <MoviesYear year={year} />
 </Layout>

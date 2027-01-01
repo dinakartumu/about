@@ -5,11 +5,11 @@
  */
 import Layout from '../layouts/Layout.astro';
 import { ARCHIVE_SECTIONS } from '../lib/archive';
+import { logPage } from '../lib/log-pages';
+
+const meta = await logPage();
 ---
-<Layout
-  title="Log · Dinakar Tumu"
-  description="Where Dinakar Tumu walked, what he watched and listened to, and where he went."
->
+<Layout title={meta.title} description={meta.description}>
   <section class="container">
     <h1>Log</h1>
     <ol class="sections" role="list">

@@ -29,14 +29,11 @@
  * /v1/running/stats/years — one memoized call — lists every year that has
  * activities; a year absent from it renders its empty state without touching
  * the per-year endpoints (the year rollup 404s when a year has no runs).
- *
- * /v1/running/activities caps limit at 100 and returns a pagination envelope,
- * so the build walks page=1.. until a short page arrives.
  */
 import {
+  fetchYearActivities,
   fmtDuration,
   rewindFetch,
-  shapeActivities,
   shapeRunningYears,
   type RunActivity,
 } from '../lib/rewind';
@@ -46,7 +43,6 @@ import MonthRail from './MonthRail.astro';
 import MonthYearHeader from './MonthYearHeader.astro';
 
 type YearsJson = Parameters<typeof shapeRunningYears>[0];
-type ActivitiesJson = Parameters<typeof shapeActivities>[0];
 
 interface Props {
   year: number;
@@ -63,27 +59,9 @@ for (let y = currentYear; y >= firstYear; y--) years.push(y);
 
 const summary = summaries.find((s) => s.year === year) ?? null;
 
-// Millisecond-precision bounds: the API compares timestamp strings, and the
-// stored values carry milliseconds — "T00:00:00Z" sorts after "T00:00:00.000Z"
-// and would drop activities logged at midnight on Jan 1.
-const yearQuery = `from=${encodeURIComponent(`${year}-01-01T00:00:00.000Z`)}&to=${encodeURIComponent(`${year}-12-31T23:59:59.999Z`)}`;
-const PAGE_LIMIT = 100; // the API's hard cap on /v1/running/activities
-const MAX_PAGES = 30; // safety stop well past the busiest year (~200 activities)
-
 // Any failure throws and fails the build — never publish a page with missing
 // sections. Years without activities skip the list fetches.
-const all: RunActivity[] = [];
-if (summary) {
-  for (let page = 1; page <= MAX_PAGES; page++) {
-    const batch = shapeActivities(
-      await rewindFetch<ActivitiesJson>(
-        `/v1/running/activities?${yearQuery}&limit=${PAGE_LIMIT}&page=${page}`
-      )
-    );
-    all.push(...batch);
-    if (batch.length < PAGE_LIMIT) break;
-  }
-}
+const all: RunActivity[] = summary ? await fetchYearActivities(year) : [];
 
 const countByMonth: number[] = new Array(12).fill(0);
 for (const a of all) if (a.monthIndex >= 0 && a.monthIndex <= 11) countByMonth[a.monthIndex] += 1;

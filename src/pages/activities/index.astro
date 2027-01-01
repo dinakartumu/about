@@ -1,12 +1,11 @@
 ---
 import ActivitiesYear from '../../components/ActivitiesYear.astro';
 import Layout from '../../layouts/Layout.astro';
+import { indexPage } from '../../lib/log-pages';
 
 const year = new Date().getUTCFullYear();
+const meta = await indexPage('activities');
 ---
-<Layout
-  title="Activities · Dinakar Tumu"
-  description="Dinakar Tumu's activity log — recent activities with distance, pace, and a monthly chart."
->
+<Layout title={meta.title} description={meta.description}>
   <ActivitiesYear year={year} />
 </Layout>
