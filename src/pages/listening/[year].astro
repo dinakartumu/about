@@ -1,6 +1,7 @@
 ---
 import ListeningYear from '../../components/ListeningYear.astro';
 import Layout from '../../layouts/Layout.astro';
+import { yearPage } from '../../lib/log-pages';
 import { LISTENING_FIRST_YEAR } from '../../lib/rewind';
 
 export function getStaticPaths() {
@@ -13,10 +14,12 @@ export function getStaticPaths() {
 }
 
 const year = Number(Astro.params.year);
+const meta = await yearPage('listening', year);
 ---
 <Layout
-  title={`Listening ${year} · Dinakar Tumu`}
-  description={`What Dinakar Tumu was listening to in ${year} — top artists, albums, and tracks.`}
+  title={meta.title}
+  description={meta.description}
+  image={meta.image && new URL(meta.image, Astro.site).href}
 >
   <ListeningYear year={year} />
 </Layout>

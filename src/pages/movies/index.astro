@@ -1,12 +1,15 @@
 ---
 import MoviesYear from '../../components/MoviesYear.astro';
 import Layout from '../../layouts/Layout.astro';
+import { indexPage } from '../../lib/log-pages';
 
 const year = new Date().getUTCFullYear();
+const meta = await indexPage('movies');
 ---
 <Layout
-  title="Movies · Dinakar Tumu"
-  description="What Dinakar Tumu has been watching — recently watched films with ratings."
+  title={meta.title}
+  description={meta.description}
+  image={meta.image && new URL(meta.image, Astro.site).href}
 >
   <MoviesYear year={year} />
 </Layout>

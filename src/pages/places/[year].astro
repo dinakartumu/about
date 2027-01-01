@@ -1,6 +1,7 @@
 ---
 import PlacesYear from '../../components/PlacesYear.astro';
 import Layout from '../../layouts/Layout.astro';
+import { yearPage } from '../../lib/log-pages';
 import { rewindFetch, trendsFirstYear, wideTrendsPath } from '../../lib/rewind';
 
 export async function getStaticPaths() {
@@ -17,10 +18,8 @@ export async function getStaticPaths() {
 }
 
 const year = Number(Astro.params.year);
+const meta = await yearPage('places', year);
 ---
-<Layout
-  title={`Places ${year} · Dinakar Tumu`}
-  description={`Where Dinakar Tumu went in ${year} — check-ins with a monthly chart.`}
->
+<Layout title={meta.title} description={meta.description}>
   <PlacesYear year={year} />
 </Layout>

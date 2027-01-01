@@ -1,12 +1,11 @@
 ---
 import PlacesYear from '../../components/PlacesYear.astro';
 import Layout from '../../layouts/Layout.astro';
+import { indexPage } from '../../lib/log-pages';
 
 const year = new Date().getUTCFullYear();
+const meta = await indexPage('places');
 ---
-<Layout
-  title="Places · Dinakar Tumu"
-  description="Where Dinakar Tumu has been — recent check-ins with top categories, cities, and venues."
->
+<Layout title={meta.title} description={meta.description}>
   <PlacesYear year={year} />
 </Layout>

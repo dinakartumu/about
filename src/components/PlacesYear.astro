@@ -30,6 +30,7 @@ import {
   shapeTrends,
   trendsFirstYear,
   wideTrendsPath,
+  yearRangeQuery,
   type PlacesStats,
   type RecentCheckin,
 } from '../lib/rewind';
@@ -73,10 +74,7 @@ const n = (v: number) => Math.round(v).toLocaleString('en-US');
 const countByMonth: number[] = Array.from({ length: 12 }, (_, m) => trendPoints[m]?.value ?? 0);
 const total = countByMonth.reduce((sum, v) => sum + v, 0);
 
-// Millisecond-precision bounds: the API compares timestamp strings, and the
-// stored values carry milliseconds — "T00:00:00Z" sorts after "T00:00:00.000Z"
-// and would drop check-ins logged at midnight on Jan 1.
-const yearQuery = `from=${encodeURIComponent(`${year}-01-01T00:00:00.000Z`)}&to=${encodeURIComponent(`${year}-12-31T23:59:59.999Z`)}`;
+const yearQuery = yearRangeQuery(year);
 
 const monthsAvailable = year === currentYear ? now.getUTCMonth() + 1 : 12;
 

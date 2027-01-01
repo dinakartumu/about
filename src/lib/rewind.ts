@@ -899,3 +899,58 @@ export function sparklinePath(values: number[], w = 96, h = 16, pad = 1): string
   d += ` L ${last[0].toFixed(2)},${last[1].toFixed(2)}`;
   return d;
 }
+
+// --- Whole-year loaders -------------------------------------------------------
+// Shared by the year components and by the link-preview text (log-pages.ts), so
+// both ask for the identical paths and the second caller hits the fetch memo.
+
+/**
+ * "from=…&to=…" spanning one calendar year. Millisecond-precision bounds: the
+ * API compares timestamp strings and stored values carry milliseconds —
+ * "T00:00:00Z" sorts after "T00:00:00.000Z" and would drop an entry logged at
+ * midnight on Jan 1.
+ */
+export const yearRangeQuery = (year: number) =>
+  `from=${encodeURIComponent(`${year}-01-01T00:00:00.000Z`)}&to=${encodeURIComponent(`${year}-12-31T23:59:59.999Z`)}`;
+
+/**
+ * Every screening of one year, newest first. /v1/watching/recent caps limit at
+ * 50 and returns no pagination envelope, so this walks page=1.. until a short
+ * page arrives.
+ */
+export async function fetchYearWatches(year: number): Promise<RecentWatch[]> {
+  const PAGE_LIMIT = 50;
+  const MAX_PAGES = 20;
+  const watches: RecentWatch[] = [];
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const batch = shapeRecentWatches(
+      await rewindFetch<ApiRecentWatchesResponse>(
+        `/v1/watching/recent?${yearRangeQuery(year)}&limit=${PAGE_LIMIT}&page=${page}`
+      )
+    );
+    watches.push(...batch);
+    if (batch.length < PAGE_LIMIT) break;
+  }
+  return watches;
+}
+
+/**
+ * Every activity of one year. /v1/running/activities caps limit at 100, so
+ * this walks page=1.. until a short page arrives. Only call it for a year
+ * listed by /v1/running/stats/years.
+ */
+export async function fetchYearActivities(year: number): Promise<RunActivity[]> {
+  const PAGE_LIMIT = 100; // the API's hard cap
+  const MAX_PAGES = 30; // safety stop well past the busiest year (~200 activities)
+  const all: RunActivity[] = [];
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const batch = shapeActivities(
+      await rewindFetch<ApiActivitiesResponse>(
+        `/v1/running/activities?${yearRangeQuery(year)}&limit=${PAGE_LIMIT}&page=${page}`
+      )
+    );
+    all.push(...batch);
+    if (batch.length < PAGE_LIMIT) break;
+  }
+  return all;
+}

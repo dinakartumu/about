@@ -1,12 +1,15 @@
 ---
 import ListeningYear from '../../components/ListeningYear.astro';
 import Layout from '../../layouts/Layout.astro';
+import { indexPage } from '../../lib/log-pages';
 
 const year = new Date().getUTCFullYear();
+const meta = await indexPage('listening');
 ---
 <Layout
-  title="Listening · Dinakar Tumu"
-  description={`What Dinakar Tumu has been listening to in ${year} — top artists, albums, and tracks.`}
+  title={meta.title}
+  description={meta.description}
+  image={meta.image && new URL(meta.image, Astro.site).href}
 >
   <ListeningYear year={year} />
 </Layout>
