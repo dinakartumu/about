@@ -275,7 +275,9 @@ main h1.display,
   .dock a[aria-current='page']::before { view-transition-name: dock-highlight; }
   &::view-transition-old(root) { animation-duration: 0.12s; animation-timing-function: var(--ease-out); }
   &::view-transition-new(root) { animation-duration: 0.2s; animation-timing-function: var(--ease-out); }
-  &::view-transition-group(dock) { animation: none; }
+  /* The nav's snapshot is its whole box, frosted glass included, so without a
+     clip the blur shows as square corners around the pill while pages change. */
+  &::view-transition-group(dock) { animation: none; border-radius: 999px; overflow: clip; }
   &::view-transition-group(dock-highlight) { animation-duration: 0.28s; animation-timing-function: var(--ease-slide); }
 }
 @media (prefers-reduced-motion: reduce) {
